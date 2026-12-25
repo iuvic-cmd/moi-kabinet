@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>🧩 Конструктор бюджета</title>
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/components.css">
+<style>
+.container{max-width:560px;padding-bottom:110px}
+h1{font-size:28px;margin:4px 0 8px}
+h2{font-size:15px;margin:0;color:var(--text-dim);font-weight:600}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px}
+.mut{color:var(--text-dim);font-size:13px}
+.g{color:var(--green)}.r{color:var(--red)}.o{color:var(--orange)}
+.monthbar{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.monthbar button{width:44px;height:40px;border:1px solid var(--border);border-radius:10px;background:var(--panel);color:var(--text);font-size:18px;cursor:pointer}
+.monthbar .ttl{flex:1;text-align:center;font-weight:700;font-size:17px}
+.big{font-size:34px;font-weight:800;margin:2px 0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--border)}
+.row b{white-space:nowrap}
+.item{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--border)}
+.item .tx{flex:1;min-width:0;cursor:pointer}
+.item input[type=checkbox]{width:22px;height:22px;flex:none}
+.item.done .nm{text-decoration:line-through;opacity:.6}
+.bh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;cursor:pointer}
+.bh .t{font-weight:700;font-size:17px}
+.tag{font-size:11px;padding:2px 7px;border-radius:9px;border:1px solid var(--border);color:var(--text-dim);margin-left:6px;font-weight:500}
+.btn{margin-bottom:8px}
+.btn-line{background:var(--panel);color:var(--text);border:1px solid var(--border)}
+.bar{height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin:4px 0}
+.bar i{display:block;height:100%;background:var(--green)}
+.bar i.rd{background:var(--red)}
+.fld label{display:block;font-size:13px;color:var(--text-dim);margin:8px 0 3px;text-align:left}
+.fld .form-control{margin:0}
+.dialog-box{text-align:left;max-height:88vh;overflow:auto}
+.dialog-box h3{margin-bottom:8px}
+.mv{display:flex;gap:6px;margin-top:8px}
+.mv button{flex:1;padding:10px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--text);font-size:15px}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🧩 Конструктор бюджета</h1>
+  <a href="budget-year.html" class="btn btn-line" style="display:block;text-align:center;text-decoration:none;margin-bottom:8px">← Бюджет</a>
+  <div class="monthbar">
+    <button id="prev" aria-label="Предыдущий месяц">‹</button>
+    <div class="ttl" id="ttl"></div>
+    <button id="next" aria-label="Следующий месяц">›</button>
+  </div>
+  <div id="app"></div>
+</div>
+<div id="modal"></div>
+
+<nav class="tabbar"><div class="in">
+  <a href="app.html#home"><span>🏠</span>Главная</a>
+  <a href="fin.html"><span>💼</span>Финансы</a>
+  <a href="app.html#calendar"><span>📅</span>Календарь</a>
+  <a href="app.html#goals"><span>🎯</span>Цели</a>
+  <a href="app.html#more" class="active"><span>☰</span>Ещё</a>
+</div></nav>
+
+<script src="js/lib/storage.js"></script>
+<script src="js/lib/ui.js"></script>
+<script src="js/lib/notify.js"></script>
+<script src="js/lib/guard.js"></script>
+<script src="js/lib/theme.js"></script>
+<script src="js/lib/pin.js"></script>
+<script src="js/lib/backup.js"></script>
+<script src="js/domain/state.js"></script>
+<script src="js/domain/migrate.js"></script>
+<script>Schema.run();</script>
+<script src="js/domain/selectors.js"></script>
+<script src="js/domain/tariff.js"></script>
+<script src="js/domain/finance-api.js"></script>
+<script src="js/domain/cabinet.js"></script>
+<script>
+try { Theme.init(); } catch (e) {}
+
+/* ============================================================
+   Конструктор бюджета: всё вручную, без автоматики.
+   Данные: budget_own = { "ГГГГ-ММ": { blocks: [ { id, title, type, items: [ { id, title, plan, fact, done, cat } ] } ] } }
+   type: "in" — доходы · "out" — платежи · "live" — траты на жизнь (считается «можно в день») · "save" — накопления
+   Факт строки: категория (cat) → траты месяца из «Финансов»; иначе введённая сумма; иначе галочка = как в плане.
+   ============================================================ */
+const esc = UI.esc, fmt = UI.fmt, r2 = UI.r2, num = UI.num;
+const $ = id => document.getElementById(id);
+const MONTHS = ["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"];
+const curYm = () => UI.date.month();
+let ym = curYm();
+const ymTitle = m => MONTHS[+m.slice(5, 7) - 1] + " " + m.slice(0, 4);
+const sg = v => (v < 0 ? "−" : "") + fmt(Math.abs(Math.round(v)));
+const TYPES = { in: "💵 Доходы", out: "💳 Платежи", live: "🍽 Траты на жизнь", save: "🛡 Накопления" };
+const TYPE_NAMES = Object.values(TYPES);
+const typeKey = label => Object.keys(TYPES).find(k => TYPES[k] === label) || "out";
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+const load = () => { const d = AppStorage.get("budget_own", {}); return d && typeof d === "object" && !Array.isArray(d) ? d : {}; };
+let DATA = load();
+const save = () => AppStorage.set("budget_own", DATA);
+const cur = () => DATA[ym] && Array.isArray(DATA[ym].blocks) ? DATA[ym] : null;
+
+let SPENT = {};
+const refreshSpent = () => { try { SPENT = Calc.spentTree(ym, true) || {}; } catch (e) { SPENT = {}; } };
+const catList = () => { try { const c = State.getCategories(); return (c && c.expense) || []; } catch (e) { return []; } };
+const sameCat = (a, b) => String(a).toLowerCase().replace(/[^a-zа-яё0-9]+/g, "") === String(b).toLowerCase().replace(/[^a-zа-яё0-9]+/g, "");
+function itemFact(b, it) {
+  if (it.cat && b.type !== "in") { const k = Object.keys(SPENT).find(c => sameCat(c, it.cat)); return k ? SPENT[k].sum : 0; }
+  if (it.fact !== "" && it.fact != null && !isNaN(+it.fact)) return +it.fact;
+  return it.done ? num(it.plan) : 0;
+}
+function blockSum(b) { let p = 0, f = 0; b.items.forEach(it => { p += num(it.plan); f += itemFact(b, it); }); return { p: r2(p), f: r2(f) }; }
+
+function totals(M) {
+  const t = { in: 0, inF: 0, out: 0, outF: 0, live: 0, liveF: 0, save: 0, saveF: 0 };
+  M.blocks.forEach(b => { const s = blockSum(b); t[b.type] += s.p; t[b.type + "F"] += s.f; });
+  t.left = r2(t.in - t.out - t.live - t.save);
+  return t;
+}
+
+/* ---------- отрисовка ---------- */
+function render() {
+  $("ttl").textContent = ymTitle(ym);
+  refreshSpent();
+  const M = cur();
+  if (!M) {
+    const prev = Object.keys(DATA).filter(k => k < ym && DATA[k] && DATA[k].blocks).sort().pop();
+    $("app").innerHTML = `<div class="card"><h2>На ${esc(ymTitle(ym))} бюджета ещё нет</h2>
+      <div class="mut" style="margin:6px 0 12px">Соберите его сами: блоки (доходы, платежи, жизнь, накопления) и строки с суммами.</div>
+      <button class="btn btn-primary" onclick="startTemplate()">🧩 С заготовкой из 4 блоков</button>
+      <button class="btn btn-line" onclick="startEmpty()">＋ Пустой</button>
+      ${prev ? `<button class="btn btn-line" onclick="startCopy('${prev}')">📋 Скопировать из: ${esc(ymTitle(prev))}</button>` : ""}</div>`;
+    return;
+  }
+  const T = totals(M), isCur = ym === curYm(), isFuture = ym > curYm();
+  const dim = UI.date.daysIn(ym), daysLeft = isCur ? dim - (+UI.date.local().slice(8, 10)) + 1 : isFuture ? dim : 0;
+  const liveLeft = r2(T.live - T.liveF);
+  let h = `<div class="card">
+    <div class="mut">Остаётся по плану</div>
+    <div class="big ${T.left < 0 ? "r" : "g"}">${sg(T.left)} <span style="font-size:16px;font-weight:600">лей</span></div>
+    <div class="mut">${T.left < 0 ? "не хватает — пересмотрите суммы" : "доходы − платежи − жизнь − накопления"}</div>
+    <div class="row" style="margin-top:8px"><span>💵 Доходы</span><b>${fmt(Math.round(T.inF))} из ${fmt(Math.round(T.in))}</b></div>
+    <div class="row"><span>💳 Платежи</span><b>${fmt(Math.round(T.outF))} из ${fmt(Math.round(T.out))}</b></div>
+    <div class="row"><span>🍽 Жизнь</span><b>${fmt(Math.round(T.liveF))} из ${fmt(Math.round(T.live))}</b></div>
+    <div class="row"><span>🛡 Накопления</span><b>${fmt(Math.round(T.saveF))} из ${fmt(Math.round(T.save))}</b></div>
+    ${T.live > 0 && daysLeft > 0 ? `<div class="row"><div>Можно тратить в день<div class="mut">осталось ${fmt(Math.round(Math.max(0, liveLeft)))} на ${daysLeft} дн.</div></div><b class="${liveLeft < 0 ? "r" : "g"}" style="font-size:22px">${liveLeft < 0 ? "0" : fmt(Math.floor(liveLeft / daysLeft))}</b></div>` : ""}
+  </div>`;
+  M.blocks.forEach((b, bi) => {
+    const s = blockSum(b), pct = s.p > 0 ? Math.min(100, Math.round(s.f / s.p * 100)) : 0;
+    h += `<div class="card"><div class="bh" onclick="editBlock(${bi})"><div class="t">${esc(b.title)}<span class="tag">${esc(TYPES[b.type])}</span></div><b>${fmt(Math.round(s.f))} / ${fmt(Math.round(s.p))}</b></div>
+      <div class="bar"><i class="${b.type !== "in" && s.f > s.p ? "rd" : ""}" style="width:${pct}%"></i></div>`;
+    if (!b.items.length) h += `<div class="mut" style="padding:8px 0">Пока пусто.</div>`;
+    b.items.forEach((it, ii) => {
+      const f = itemFact(b, it), linked = it.cat && b.type !== "in";
+      h += `<div class="item${it.done ? " done" : ""}"><input type="checkbox" ${it.done ? "checked" : ""} onchange="toggle(${bi},${ii},this.checked)" aria-label="Готово">
+        <div class="tx" onclick="editItem(${bi},${ii})"><div class="nm">${esc(it.title)}</div>
+        <div class="mut">${linked ? "🔗 " + esc(it.cat.replace(/^[^A-Za-zА-Яа-яЁё0-9]+/, "")) + " · " : ""}${f > 0 ? "факт " + fmt(Math.round(f)) : "факта нет"}</div></div>
+        <b class="${b.type !== "in" && f > num(it.plan) && num(it.plan) > 0 ? "r" : ""}">${fmt(Math.round(num(it.plan)))}</b></div>`;
+    });
+    h += `<button class="btn btn-line" style="margin:8px 0 0" onclick="editItem(${bi},-1)">＋ Строка</button></div>`;
+  });
+  h += `<button class="btn btn-primary" onclick="editBlock(-1)">＋ Блок</button>`;
+  h += `<button class="btn btn-line" style="color:var(--red)" onclick="deleteMonth()">🗑 Удалить бюджет этого месяца</button>`;
+  $("app").innerHTML = h;
+}
+
+/* ---------- создание месяца ---------- */
+function startTemplate() {
+  DATA[ym] = { blocks: [
+    { id: uid(), title: "Доходы", type: "in", items: [] },
+    { id: uid(), title: "Платежи", type: "out", items: [] },
+    { id: uid(), title: "Траты на жизнь", type: "live", items: [] },
+    { id: uid(), title: "Накопления", type: "save", items: [] }] };
+  save(); render();
+}
+function startEmpty() { DATA[ym] = { blocks: [] }; save(); render(); }
+function startCopy(from) {
+  const src = JSON.parse(JSON.stringify(DATA[from]));
+  src.blocks.forEach(b => { b.id = uid(); b.items.forEach(it => { it.id = uid(); it.done = false; it.fact = ""; }); });
+  DATA[ym] = src; save(); render();
+}
+function deleteMonth() {
+  if (!confirm("Удалить бюджет на " + ymTitle(ym) + "? Траты в «Финансах» останутся.")) return;
+  delete DATA[ym]; save(); render();
+}
+function toggle(bi, ii, on) { cur().blocks[bi].items[ii].done = !!on; save(); render(); }
+
+/* ---------- диалоги ---------- */
+function modal(title, fields, onSave, extra) {
+  const box = $("modal");
+  const inputs = fields.map(f => {
+    if (f.options) return `<div class="fld"><label for="f_${f.id}">${esc(f.label)}</label><select class="form-control" id="f_${f.id}">${f.options.map(o => `<option value="${esc(o.v)}"${o.v === f.value ? " selected" : ""}>${esc(o.t)}</option>`).join("")}</select></div>`;
+    return `<div class="fld"><label for="f_${f.id}">${esc(f.label)}</label><input class="form-control" id="f_${f.id}" ${f.num ? 'inputmode="decimal"' : ""} autocomplete="off" value="${esc(f.value == null ? "" : f.value)}" placeholder="${esc(f.ph || "")}"></div>`;
+  }).join("");
+  box.innerHTML = `<div class="dialog-overlay" id="ov"><div class="dialog-box"><h3>${esc(title)}</h3>${inputs}
+    <div class="mut" id="mErr" style="color:var(--red);min-height:18px;margin:6px 0"></div>
+    <div class="dialog-buttons"><button class="dialog-no" id="mNo">Отмена</button><button class="dialog-yes" id="mYes">Сохранить</button></div>
+    ${extra || ""}</div></div>`;
+  const close = () => { box.innerHTML = ""; };
+  window.closeModal = close;
+  $("mNo").onclick = close;
+  $("ov").addEventListener("click", e => { if (e.target.id === "ov") close(); });
+  $("mYes").onclick = () => {
+    if (!guardAction("bown-save")) return;
+    const v = {}; fields.forEach(f => v[f.id] = $("f_" + f.id).value);
+    try { onSave(v); save(); close(); render(); } catch (e) { $("mErr").textContent = e.message || String(e); }
+  };
+  const first = box.querySelector("input"); if (first) setTimeout(() => first.focus(), 50);
+}
+const moveBtns = (kind, bi, ii) => `<div class="mv"><button onclick="move('${kind}',${bi},${ii},-1)">↑ Выше</button><button onclick="move('${kind}',${bi},${ii},1)">↓ Ниже</button><button style="color:var(--red)" onclick="del('${kind}',${bi},${ii})">🗑 Удалить</button></div>`;
+
+function editBlock(bi) {
+  const M = cur(), b = bi >= 0 ? M.blocks[bi] : null;
+  modal(b ? "Блок" : "Новый блок", [
+    { id: "t", label: "Название", value: b ? b.title : "", ph: "например: Коммуналка" },
+    { id: "k", label: "Тип блока", value: b ? TYPES[b.type] : TYPES.out, options: TYPE_NAMES.map(x => ({ v: x, t: x })) }
+  ], v => {
+    const title = v.t.trim(); if (!title) throw new Error("Введите название");
+    if (b) { b.title = title; b.type = typeKey(v.k); } else M.blocks.push({ id: uid(), title, type: typeKey(v.k), items: [] });
+  }, b ? moveBtns("b", bi, -1) : "");
+}
+function editItem(bi, ii) {
+  const M = cur(), b = M.blocks[bi], it = ii >= 0 ? b.items[ii] : null;
+  const cats = [{ v: "", t: "— вручную —" }].concat(catList().map(c => ({ v: c, t: c })));
+  if (it && it.cat && !cats.some(c => c.v === it.cat)) cats.push({ v: it.cat, t: it.cat });
+  const fields = [
+    { id: "t", label: "Название", value: it ? it.title : "", ph: "например: Газ" },
+    { id: "p", label: "План, лей", num: true, value: it ? it.plan : "" }];
+  if (b.type !== "in") fields.push({ id: "c", label: "Брать факт из категории расходов (необязательно)", value: it && it.cat || "", options: cats });
+  fields.push({ id: "f", label: "Факт вручную, лей (если нет категории; пусто = по галочке)", num: true, value: it && it.fact != null ? it.fact : "" });
+  modal(it ? "Строка" : "Новая строка", fields, v => {
+    const title = v.t.trim(); if (!title) throw new Error("Введите название");
+    const row = { id: it ? it.id : uid(), title, plan: Math.max(0, num(v.p)), fact: String(v.f).trim() === "" ? "" : num(v.f), done: it ? !!it.done : false, cat: v.c || "" };
+    if (it) b.items[ii] = row; else b.items.push(row);
+  }, it ? moveBtns("i", bi, ii) : "");
+}
+function move(kind, bi, ii, d) {
+  const M = cur(), arr = kind === "b" ? M.blocks : M.blocks[bi].items, i = kind === "b" ? bi : ii, j = i + d;
+  if (j < 0 || j >= arr.length) return;
+  const t = arr[i]; arr[i] = arr[j]; arr[j] = t; save(); closeModal(); render();
+}
+function del(kind, bi, ii) {
+  const M = cur();
+  if (!confirm("Удалить?")) return;
+  if (kind === "b") M.blocks.splice(bi, 1); else M.blocks[bi].items.splice(ii, 1);
+  save(); closeModal(); render();
+}
+
+$("prev").onclick = () => { Sound.play("flip"); ym = UI.date.shift(ym, -1); render(); };
+$("next").onclick = () => { Sound.play("flip"); ym = UI.date.shift(ym, 1); render(); };
+window.addEventListener("pageshow", () => { DATA = load(); render(); });
+window.addEventListener("storage", () => { DATA = load(); render(); });
+render();
+</script>
+</body>
+</html>

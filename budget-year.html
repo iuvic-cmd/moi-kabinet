@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>💰 Бюджет</title>
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/components.css">
+<style>
+.container{max-width:560px}
+h1{font-size:30px;margin:4px 0 8px}
+h2{font-size:15px;margin:4px 0 10px;color:var(--text-dim);font-weight:600}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px}
+.mut{color:var(--text-dim);font-size:13px}
+.g{color:var(--green)}.r{color:var(--red)}.o{color:var(--orange)}
+.monthbar{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.monthbar button{width:44px;height:40px;border:1px solid var(--border);border-radius:10px;background:var(--panel);color:var(--text);font-size:18px;cursor:pointer}
+.monthbar .ttl{flex:1;text-align:center;font-weight:700;font-size:17px}
+.big{font-size:34px;font-weight:800;margin:2px 0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--border)}
+.row.tap{cursor:pointer}
+.seg{display:flex;gap:6px;margin:4px 0 10px}.seg button{flex:1;padding:9px 6px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--text);font-weight:600;font-size:14px}.seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.card>.row:first-of-type,.card>h2+.row{border-top:0}
+.row b{white-space:nowrap}
+.bar{height:8px;background:var(--border);border-radius:4px;overflow:hidden;margin:6px 0 2px;position:relative}
+.bar i{display:block;height:100%;background:var(--green)}
+.bar i.y{background:var(--orange)}.bar i.rd{background:var(--red)}
+.bar u{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--text);opacity:.55}
+.stack{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--border);margin:8px 0 6px}
+.stack i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--text-dim)}
+.legend span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:5px}
+.two{display:flex;gap:10px}.two>div{flex:1}
+.btn{margin-bottom:8px}
+.btn-line{background:var(--panel);color:var(--text);border:1px solid var(--border)}
+.tip{padding:8px 0;border-top:1px solid var(--border);font-size:14px;line-height:1.4}
+.card>.tip:first-of-type,.card>h2+.tip{border-top:0}
+.fld label{display:block;font-size:13px;color:var(--text-dim);margin:8px 0 3px;text-align:left}
+.fld .form-control{margin:0}
+.dialog-box{text-align:left;max-height:88vh;overflow:auto}
+.dialog-box h3{margin-bottom:8px}
+.pill{font-size:11px;padding:2px 7px;border-radius:9px;border:1px solid var(--border);color:var(--text-dim);margin-left:4px}
+.container{padding-bottom:100px}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>💰 Бюджет</h1>
+  <div class="monthbar">
+    <button id="prev" aria-label="Предыдущий месяц">‹</button>
+    <div class="ttl" id="ttl"></div>
+    <button id="next" aria-label="Следующий месяц">›</button>
+  </div>
+  <div id="app"></div>
+</div>
+<nav class="tabbar"><div class="in">
+  <a href="app.html#home"><span>🏠</span>Главная</a>
+  <a href="fin.html"><span>💼</span>Финансы</a>
+  <a href="app.html#calendar"><span>📅</span>Календарь</a>
+  <a href="app.html#goals"><span>🎯</span>Цели</a>
+  <a href="app.html#more" class="active"><span>☰</span>Ещё</a>
+</div></nav>
+<script src="js/lib/storage.js"></script>
+<script src="js/lib/ui.js"></script>
+<script src="js/lib/notify.js"></script>
+<script src="js/lib/guard.js"></script>
+<script src="js/lib/theme.js"></script>
+<script src="js/lib/pin.js"></script>
+<script src="js/lib/backup.js"></script>
+<script src="js/domain/state.js"></script>
+<script src="js/domain/migrate.js"></script>
+<script>Schema.run();</script>
+<script src="js/domain/selectors.js"></script>
+<script src="js/domain/yearbudget.js"></script>
+<script>
+try { Theme.init(); } catch (e) {}
+const esc = UI.esc, fmt = UI.fmt, $ = id => document.getElementById(id);
+const MONTHS = ["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"];
+const SH = ["Янв","Фев","Мар","Апр","Май","Июн","Июл","Авг","Сен","Окт","Ноя","Дек"];
+const sg = v => (v < 0 ? "−" : "") + fmt(Math.abs(Math.round(v)));
+const ymTitle = m => MONTHS[+m.slice(5, 7) - 1] + " " + m.slice(0, 4);
+const now = UI.date.month();
+let ym = now.slice(0, 4) === String(YB.YEAR) ? now : YB.ymOf(0);
+const line = (t, v, cls, sub) => `<div class="row"><div>${t}${sub ? `<div class="mut">${sub}</div>` : ""}</div><b class="${cls || ""}">${v}</b></div>`;
+function render() {
+  $("ttl").textContent = ymTitle(ym);
+  const own = (AppStorage.get("budget_own", {}) || {})[ym];
+  let h = "";
+  if (ym.slice(0, 4) !== String(YB.YEAR) || !own) {
+    h = `<div class="card"><h2>Годовой бюджет — ${YB.YEAR} год</h2><div class="mut">На этот месяц бюджета нет. Импортируйте файл бюджета в «Настройках» или заполните <a href="budget-own.html">конструктор бюджета</a>.</div></div>
+      <button class="btn btn-primary" onclick="ym=YB.ymOf(0);render()">Открыть январь ${YB.YEAR}</button>`;
+    $("app").innerHTML = h; return;
+  }
+  const T = YB.totals(ym), isCur = ym === now;
+  if (isCur) {
+    const y = YB.today(ym, UI.date.local());
+    if (y) {
+      const col = y.lvl === "bad" ? "var(--red)" : y.lvl === "warn" ? "var(--orange)" : "var(--green)";
+      h += `<div class="card" style="text-align:center"><div class="mut">Сегодня можно потратить</div><div class="big" style="font-size:44px;color:${col}">${fmt(y.allow)}</div>
+        <div class="mut">потрачено ${fmt(Math.round(y.spentToday))} · месяц ${fmt(Math.round(y.spent))} из ${fmt(Math.round(y.cap))} · дней ${y.left}</div>
+        <div style="margin-top:8px;padding:9px 12px;border-radius:12px;border:1px solid ${col};font-size:14px">${esc(y.msg)}</div></div>`;
+    }
+  } else {
+    h += `<div class="card" style="text-align:center"><div class="mut">На жизнь в месяц (лимит)</div><div class="big g" style="font-size:36px">${fmt(Math.round(T.liveCap))}</div><div class="mut">≈ ${fmt(Math.round(T.liveCap / UI.date.daysIn(ym)))} лей в день</div></div>`;
+  }
+  const d = own.blocks, tot = t => d.filter(b => b.type === t).reduce((s, b) => s + b.items.reduce((a, it) => a + (+it.plan || 0), 0), 0);
+  h += `<div class="card"><h2>План месяца</h2>
+    ${line("💵 Доходы", sg(T.in))}${line("💳 Платежи (котёл, долги)", sg(-T.out))}${line("🍽 Жизнь", sg(-T.live))}${T.save ? line("🛡 В подушку", sg(-T.save)) : ""}
+    ${line("＝ Остаётся", sg(T.free), T.free < 0 ? "r" : "g", T.free < 0 ? "месяц в минус — деньги берутся с остатка прошлых месяцев" : "")}</div>`;
+  d.filter(b => b.type !== "save").forEach(b => {
+    h += `<div class="card"><h2>${esc(b.title)}</h2>${b.items.map(it => line(esc(it.title), fmt(Math.round(+it.plan || 0)), "", it.fx ? "платится отдельно, в дневной лимит не входит" : "")).join("")}</div>`;
+  });
+  const all = AppStorage.get("budget_own", {}) || {}, md = own.model;
+  if (md) h += `<div class="card"><h2>Итог месяца по модели</h2>${line("Долги на конец месяца", fmt(md.debt), "", "на 1 января " + fmt(md.debtStart))}${line("Деньги на конец месяца", fmt(md.cash))}</div>`;
+  h += `<div class="card"><h2>Весь ${YB.YEAR} год</h2><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;text-align:right">
+    <tr class="mut"><td style="text-align:left">Мес</td><td>Свободно</td><td>Долги</td></tr>${SH.map((n, k) => {
+      const key = YB.ymOf(k), t = YB.totals(key), m = (all[key] || {}).model;
+      return t ? `<tr style="border-top:1px solid var(--border);${key === ym ? "font-weight:700" : ""}" onclick="ym='${key}';render()"><td style="text-align:left;padding:6px 0">${n}</td><td class="${t.free < 0 ? "r" : ""}">${sg(t.free)}</td><td>${m ? fmt(m.debt) : "—"}</td></tr>` : "";
+    }).join("")}</table></div></div>`;
+  h += `<a class="btn btn-line" href="budget-own.html" style="display:block;text-align:center;text-decoration:none">✏️ Править в конструкторе бюджета</a>`;
+  $("app").innerHTML = h;
+}
+$("prev").onclick = () => { ym = UI.date.shift(ym, -1); render(); };
+$("next").onclick = () => { ym = UI.date.shift(ym, 1); render(); };
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>🏠 Сегодня</title>
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/components.css">
+<style>
+.container{max-width:480px;margin:0 auto;padding:16px 16px 90px}
+h1{font-size:24px;margin-bottom:2px}.sub{color:var(--text-dim);font-size:13px;margin-bottom:14px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:14px 16px;margin-bottom:12px}
+.card h2{font-size:13px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px;display:flex;justify-content:space-between}
+.card h2 a{color:var(--accent);text-decoration:none;text-transform:none;letter-spacing:0;font-weight:600}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--border);font-size:14px;color:var(--text);text-decoration:none}
+.card h2+.row{border-top:0}
+.row small{display:block;color:var(--text-dim);font-size:12px;margin-top:1px}
+.row b{white-space:nowrap}
+.big{font-size:28px;font-weight:700}
+.badge{display:inline-block;padding:3px 10px;border-radius:12px;font-size:13px;font-weight:600;background:var(--help-bg);color:var(--accent);margin-bottom:6px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.btns .btn{margin:0}
+.bad{color:var(--red)}.ok{color:var(--green)}
+.bar{height:8px;background:var(--border);border-radius:4px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--green)}
+.empty{color:var(--text-dim);font-size:13px;padding:2px 0}
+/* ＋ быстрая операция (как в «Финансах») */
+.fab{position:fixed;right:16px;bottom:calc(80px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:30px;box-shadow:0 4px 14px #0005;z-index:9}
+#ov{display:none;position:fixed;inset:0;background:#0007;align-items:flex-end;z-index:50}#ov.on{display:flex}
+#sh{background:var(--panel);width:100%;max-width:480px;margin:0 auto;border-radius:18px 18px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px));max-height:90%;overflow:auto;color:var(--text)}
+#sh input,#sh select,#sh .bt{width:100%;font:inherit;font-size:15px;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:11px;margin:4px 0}
+#sh .bt{background:var(--panel);text-align:center;cursor:pointer;font-weight:600}#sh .bt.pri{background:var(--accent);color:#fff;border-color:var(--accent)}
+#sh label{font-size:13px;color:var(--text-dim);display:block;margin-top:6px}
+#sh .mut{color:var(--text-dim);font-size:13px}
+.seg{display:flex;gap:6px;margin-bottom:8px}.seg button{flex:1;padding:9px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;cursor:pointer}.seg button.on{background:var(--accent);color:#fff}
+.lg{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--border);font-size:14px}
+.lg button{border:0;border-radius:8px;background:var(--red);color:#fff;padding:5px 12px;font-size:14px}
+.lg-all{display:block;width:100%;margin-top:8px;border:0;border-radius:10px;background:var(--red);color:#fff;padding:10px;font:inherit;font-weight:600}
+.qerr{color:var(--red);font-size:14px;min-height:20px}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1 id="hdr">Сегодня</h1>
+  <div class="sub" id="sub"></div>
+  <div class="card" id="cDay"></div>
+  <div class="card" id="cYB" style="display:none"></div>
+  <div class="card olog" id="cLog"></div>
+  <div class="card" id="cOps"></div>
+  <div class="card" id="cSalary"></div>
+  <div class="card" id="cPay"></div>
+  <div class="card" id="cScooter"></div>
+  <div class="card" id="cBackup" style="display:none"></div>
+  <div class="card" id="cCheck" style="display:none"></div>
+  <div class="card" id="cPlan"></div>
+</div>
+
+<button class="fab" onclick="qSheet('Трата')">＋</button>
+<div id="ov"><div id="sh"></div></div>
+
+<nav class="tabbar"><div class="in">
+  <a href="app.html#home"><span>🏠</span>Главная</a>
+  <a href="fin.html"><span>💼</span>Финансы</a>
+  <a href="app.html#calendar"><span>📅</span>Календарь</a>
+  <a href="app.html#goals"><span>🎯</span>Цели</a>
+  <a href="app.html#more" class="active"><span>☰</span>Ещё</a>
+</div></nav>
+
+<script src="js/lib/storage.js"></script>
+<script src="js/lib/ui.js"></script>
+<script src="js/lib/notify.js"></script>
+<script src="js/lib/guard.js"></script>
+<script src="js/lib/theme.js"></script>
+<script src="js/lib/pin.js"></script>
+<script src="js/lib/backup.js"></script>
+<script src="js/domain/state.js"></script>
+<script src="js/domain/migrate.js"></script>
+<script>Schema.run();</script>
+<script src="js/domain/selectors.js"></script>
+<script src="js/domain/tariff.js"></script>
+<script src="js/domain/finance-api.js"></script>
+<script src="js/domain/cabinet.js"></script>
+<script src="js/domain/integrity.js"></script>
+<script src="js/domain/yearbudget.js"></script>
+<script>
+Theme.init();
+const $ = id => document.getElementById(id), esc = UI.esc, fmt = UI.fmt;
+const DAYT = { work: "🏢 Рабочий", help: "🤝 Подмога", short: "⚡ Короткий", replace: "🔄 Замена", short_replace: "⚡🔄 Короткая замена", weekend: "🏖 Выходной" };
+const MONTHS = ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
+const DOW = ["воскресенье","понедельник","вторник","среда","четверг","пятница","суббота"];
+const prevYm = ym => { const [y, m] = ym.split("-").map(Number), d = new Date(y, m - 2, 1); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); };
+const ruMonth = ym => MONTHS[+ym.slice(5, 7) - 1];
+const row = (href, left, sub, right) => `<a class="row" href="${href}"><span>${left}${sub ? `<small>${sub}</small>` : ""}</span><b>${right}</b></a>`;
+
+// Заказы за сегодня: пишем в те же данные, что и «Учёт» (день + лог заказов)
+let pick = { n: 0, a: 0 };
+function addPick(n, a) { pick.n += n; pick.a += a; render(); }
+function clearPick() { pick = { n: 0, a: 0 }; render(); }
+function saveTrip() {
+  if (!pick.n && !pick.a) return Notify.error("Сначала добавьте заказы в рейс");
+  addOrders(pick.n, pick.a);
+}
+function addOrders(n, a) {
+  if (!guardAction("todayAdd", 300)) return;
+  try {
+    const ds = UI.date.local(), days = State.getDays() || {};
+    const r = days[ds] || { type: "work", night: 0, ap: 0, total: 0 };
+    r.night = (+r.night || 0) + n; r.ap = (+r.ap || 0) + a;
+    r.total = Tariff.calcTotal(ds, r.night, r.ap); r.generated = false;
+    days[ds] = r; State.setDays(days);
+    const log = AppStorage.get("orders_log", null);
+    if (Array.isArray(log)) { // если лога ещё нет, «Учёт» сам соберёт его из дней
+      log.push({ id: Date.now() + "_" + Math.random().toString(36).slice(2, 7), date: ds, time: new Date().toLocaleString(), addedNight: n, addedAp: a, trip: true });
+      AppStorage.set("orders_log", log);
+    }
+    pick = { n: 0, a: 0 }; render(); Notify.show(`✅ Рейс записан: +${n}🌙 +${a}📦`);
+  } catch (e) { Notify.error(e.message); }
+}
+// Окно «Новый рейс»: сразу вводим количество заказов (набранное кнопками ＋1 подставляется)
+function openTrip() {
+  $("sh").innerHTML = `<b>➕ Новый рейс</b>
+    <label for="tripN">🌙 Ночной</label><input id="tripN" type="number" inputmode="numeric" min="0" placeholder="0" value="${pick.n || ""}">
+    <label for="tripA">📦 Единый</label><input id="tripA" type="number" inputmode="numeric" min="0" placeholder="0" value="${pick.a || ""}">
+    <button class="bt pri" onclick="submitTrip()">✅ Добавить</button>
+    <button class="bt" onclick="closeTrip()">Отмена</button>`;
+  $("ov").classList.add("on");
+}
+function closeTrip() { $("ov").classList.remove("on"); }
+function submitTrip() {
+  const n = Number($("tripN").value || 0), a = Number($("tripA").value || 0);
+  if (![n, a].every(v => Number.isInteger(v) && v >= 0) || !(n + a)) return Notify.error("Введите количество заказов");
+  closeTrip(); addOrders(n, a);
+}
+function delLog(id) {
+  const log = AppStorage.get("orders_log", null), e = Array.isArray(log) && log.find(x => x.id === id);
+  if (!e || !confirm("🗑 " + UI.logAsk(log.filter(x => x.date === e.date), e))) return;
+  $("cLog").classList.remove("editing");
+  const days = State.getDays() || {}, r = days[e.date];
+  if (r) {
+    r.night = Math.max(0, (+r.night || 0) - (e.addedNight || 0)); r.ap = Math.max(0, (+r.ap || 0) - (e.addedAp || 0));
+    r.total = Tariff.calcTotal(e.date, r.night, r.ap); State.setDays(days);
+  }
+  AppStorage.set("orders_log", log.filter(x => x.id !== id));
+  render(); Notify.show("🗑 Запись удалена и день пересчитан");
+}
+function delLogAll() {
+  const ds = UI.date.local(), log = AppStorage.get("orders_log", null);
+  if (!Array.isArray(log) || !confirm(`🗑 Удалить все записи за ${ds}? Итоги дня будут обнулены.`)) return;
+  $("cLog").classList.remove("editing");
+  AppStorage.set("orders_log", log.filter(e => e.date !== ds));
+  const days = State.getDays() || {}, r = days[ds];
+  if (r) { r.night = 0; r.ap = 0; r.total = 0; State.setDays(days); }
+  render(); Notify.show("🗑 Записи удалены, день обнулён");
+}
+function undoLast() {
+  if (!guardAction("todayUndo", 300)) return;
+  const ds = UI.date.local(), log = AppStorage.get("orders_log", null);
+  if (!Array.isArray(log)) return Notify.error("Откройте «Учёт» один раз, чтобы включить отмену");
+  let i = -1; log.forEach((e, k) => { if (e.date === ds) i = k; });
+  if (i < 0) return Notify.error("Сегодня нечего отменять");
+  const e = log[i];
+  if (!confirm("↩ " + UI.logAsk(log.filter(x => x.date === ds), e))) return;
+  const days = State.getDays() || {}, r = days[ds];
+  if (r) {
+    r.night = Math.max(0, (+r.night || 0) - (e.addedNight || 0)); r.ap = Math.max(0, (+r.ap || 0) - (e.addedAp || 0));
+    r.total = Tariff.calcTotal(ds, r.night, r.ap); State.setDays(days);
+  }
+  log.splice(i, 1); AppStorage.set("orders_log", log);
+  render(); Notify.show("↩ Отменено");
+}
+
+function doBackup() {
+  try { const n = Backup.download(); Notify.show("✅ Копия создана, ключей: " + n); render(); }
+  catch (e) { Notify.error(e.message); }
+}
+async function doShare() {
+  try {
+    const r = await Backup.share();
+    if (r.cancelled) return;
+    Notify.show(r.shared ? "✅ Копия отправлена" : "✅ Файл скачан, ключей: " + r.count);
+    render();
+  } catch (e) { Notify.error(e.message); }
+}
+
+const dayNorm = o => {
+  const n = Calc.normOp(o);
+  if (n) return n;
+  if (o.tip === "Долг" && (o.napr === "вернул я" || o.napr === "вернули мне")) {
+    return { date: String(o.data || o.date || "").slice(0, 10), kind: o.napr === "вернул я" ? "expense" : "income", cat: "Долг: " + (o.kat || ""), amount: UI.num(o.summa) };
+  }
+  return null;
+};
+
+// --- Скрытие операций из дневного обзора (ключ "day_hidden" — список id; попадает в резервную копию) ---
+let showHidden = false;
+function hiddenList() { const v = AppStorage.get("day_hidden", []); return Array.isArray(v) ? v : []; }
+function setHidden(list) { AppStorage.set("day_hidden", Array.from(new Set(list.map(String)))); }
+function hideOp(id) { setHidden(hiddenList().concat(String(id))); render(); Notify.show("🙈 Скрыто. Вернуть: кнопка «Скрытые»"); }
+function unhideOp(id) { setHidden(hiddenList().filter(x => String(x) !== String(id))); render(); Notify.show("↩ Возвращено в обзор"); }
+function dayOpIds() {
+  const ds = UI.date.local();
+  return State.getOps().filter(o => o.id != null && (() => { const n = dayNorm(o); return n && n.date === ds && (n.kind === "income" || n.kind === "expense"); })()).map(o => String(o.id));
+}
+function hideAll() { setHidden(hiddenList().concat(dayOpIds())); render(); Notify.show("🙈 Всё скрыто. Вернуть: кнопка «Скрытые»"); }
+function unhideAll() { const ids = new Set(dayOpIds()); setHidden(hiddenList().filter(x => !ids.has(String(x)))); showHidden = false; render(); Notify.show("↩ Всё возвращено"); }
+function toggleHidden() { showHidden = !showHidden; render(); }
+
+function render() {
+  const now = new Date(), ds = UI.date.local(), ym = ds.slice(0, 7);
+  $("hdr").textContent = `${now.getDate()} ${ruMonth(ym).toLowerCase().replace(/ь$/, "я").replace(/т$/, "та").replace(/й$/, "я")}`;
+  $("sub").textContent = DOW[now.getDay()] + " · " + ruMonth(ym) + " " + now.getFullYear();
+
+  // 1. День
+  const rec = (State.getDays() || {})[ds], M = Calc.month(ym);
+  $("cDay").innerHTML = `<h2>Смена <a href="index.html">Учёт →</a></h2>
+    <span class="badge">${rec ? (DAYT[rec.type] || esc(rec.type)) : "День не задан"}</span>
+    <div class="big">${fmt(rec ? +rec.total || 0 : 0)} лей</div>
+    <div class="sub" style="margin:0">🌙 ${rec ? +rec.night || 0 : 0} · 📦 ${rec ? +rec.ap || 0 : 0} · за месяц: ${M.totalOrders} зак. / ${fmt(M.salary)} лей</div>
+    <div class="btns"><button class="btn btn-primary" onclick="addPick(1,0)">＋1 🌙 Ночной</button><button class="btn btn-orange" onclick="addPick(0,1)">＋1 📦 Единый</button></div>
+    <button class="btn btn-gray" style="margin:8px 0 0;background:var(--border);color:var(--text)" onclick="undoLast()">↩ Отменить последнюю запись</button>
+    <button class="btn btn-primary" style="margin:8px 0" onclick="openTrip()">➕ Добавить рейс</button>
+    <div class="sub">Рейсов сегодня: ${Trips.of(ds).length}</div>
+    ${pick.n || pick.a ? `<div class="btns"><button class="btn btn-primary" onclick="saveTrip()">✅ Записать рейс: 🌙${pick.n} 📦${pick.a}</button><button class="btn btn-orange" onclick="clearPick()">Сбросить</button></div>` : ""}`;
+
+ // 1a. Лог заказов за сегодня (как в «Учёте»)
+  const lg = AppStorage.get("orders_log", null), tl = Array.isArray(lg) ? lg.filter(e => e.date === ds) : [];
+  $("cLog").innerHTML = `<h2>Лог заказов${tl.length ? ` <span>🌙${tl.reduce((t, e) => t + (e.addedNight || 0), 0)} 📦${tl.reduce((t, e) => t + (e.addedAp || 0), 0)}</span>${UI.logEditButton()}` : ""}</h2>` + (tl.length
+    ? UI.logRows(tl, "delLog")
+      + `<button class="lg-all ol-danger" onclick="delLogAll()">🗑 Удалить все ${ds.split("-").reverse().join(".")}</button>`
+    : `<div class="empty">${Array.isArray(lg) ? "Сегодня записей нет" : "Откройте «Учёт» один раз, чтобы включить лог"}</div>`);
+
+  // 1b. Доходы и расходы за сегодня (чаевые, находки, обед, кофе и т.д.) — из журнала «Финансов»
+  // Возврат долга в общий учёт («Отчёты», «Бюджет») не входит, но за день это реальные деньги: «вернул я» — расход, «вернули мне» — доход
+  // Скрытые из дневного обзора операции (поправки и т.п.): не показываются и не входят в «Баланс за день».
+  // Это только вид этого экрана — в «Финансах», «Отчётах» и на балансе кошельков они остаются как были.
+  const hiddenIds = new Set(hiddenList().map(String));
+  const allDayOps = State.getOps()
+    .map(o => ({ o, n: dayNorm(o), hid: o.id != null && hiddenIds.has(String(o.id)) }))
+    .filter(x => x.n && x.n.date === ds && (x.n.kind === "income" || x.n.kind === "expense"))
+    .sort((a, b) => String(b.o.data || "").localeCompare(String(a.o.data || "")));
+  const dayOps = allDayOps.filter(x => !x.hid), hiddenOps = allDayOps.filter(x => x.hid);
+  const inc = UI.r2(dayOps.filter(x => Calc.isIncome(x.n)).reduce((t, x) => t + x.n.amount, 0)); // без «Зарплаты»: она уже учтена через заказы
+  const exp = UI.r2(dayOps.filter(x => x.n.kind === "expense").reduce((t, x) => t + x.n.amount, 0));
+  const earn = UI.r2(+(rec && rec.total) || 0); // заработок за заказы за день
+  const net = UI.r2(earn + inc - exp);        // баланс дня = заказы + доходы − расходы (как «Чистый доход» в «Отчётах»)
+  const hideBtn = (id, act, txt) => id == null ? "" : `<button type="button" onclick="event.preventDefault();event.stopPropagation();${act}('${String(id).replace(/'/g, "")}')" style="margin-left:8px;border:0;background:var(--border);color:var(--text);border-radius:8px;padding:4px 8px;font-size:13px">${txt}</button>`;
+  const mkRow = ({ o, n, hid }) => {
+    const tm = String(o.data || "").slice(11, 16);
+    const sub = [tm && tm !== "00:00" ? tm : "", o.koshel || "", o.zametka || "", o.pm ? "📋 " + o.pm : "", n.kind === "income" && !Calc.isIncome(n) ? (/зарплата/i.test(n.cat || "") ? "не в балансе — учтена по заказам" : "деньги котла — не ваш доход") : "", hid ? "скрыта · не в балансе дня" : ""].filter(Boolean).map(esc).join(" · ");
+    const isInc = n.kind === "income";
+    const r = row("fin.html", (isInc ? "🟢 " : "🔴 ") + esc(n.cat || (isInc ? "Доход" : "Расход")) + (n.sub ? " › " + esc(n.sub) : ""), sub,
+      `<span class="${isInc ? "ok" : "bad"}">${isInc ? "+" : "−"}${fmt(n.amount)}</span>${hid ? hideBtn(o.id, "unhideOp", "↩ вернуть") : hideBtn(o.id, "hideOp", "🙈")}`);
+    return hid ? `<div style="opacity:.55">${r}</div>` : r;
+  };
+  const opRows = dayOps.map(mkRow).join("");
+  const hiddenBlock = hiddenOps.length
+    ? `<div class="btns" style="margin-top:8px"><button class="btn btn-gray" style="background:var(--border);color:var(--text)" onclick="toggleHidden()">${showHidden ? "🙈 Свернуть скрытые" : "👁 Скрытые (" + hiddenOps.length + ")"}</button>${showHidden ? `<button class="btn btn-gray" style="background:var(--border);color:var(--text)" onclick="unhideAll()">↩ Вернуть все</button>` : ""}</div>` + (showHidden ? hiddenOps.map(mkRow).join("") : "")
+    : "";
+  const hideAllBtn = dayOps.length > 1
+    ? `<div class="btns" style="margin-top:8px"><button class="btn btn-gray" style="background:var(--border);color:var(--text)" onclick="hideAll()">🙈 Скрыть все (${dayOps.length})</button></div>` : "";
+  $("cOps").innerHTML = `<h2>Доходы и расходы за день <a href="fin.html">Финансы →</a></h2>` + (dayOps.length || earn > 0
+    ? `<div class="row" style="border:0;padding-top:0"><span>Баланс за день<small>заказы ${fmt(earn)} · доход ${fmt(inc)} · расход ${fmt(exp)}</small></span><b class="big ${net >= 0 ? "ok" : "bad"}" style="font-size:20px">${net > 0 ? "+" : net < 0 ? "−" : ""}${fmt(Math.abs(net))}</b></div>` + opRows + hideAllBtn + hiddenBlock
+    : (hiddenOps.length ? "" : `<div class="empty">Сегодня операций нет</div>`) + hiddenBlock);
+
+  // 2. Зарплата
+  const rows = [prevYm(ym), ym].map(m => {
+    const s = Calc.salary(m);
+    const per = s.periods.filter(x => x.accrued > 0 || x.received > 0).map(x => `${x.from}–${x.to}: ${x.closed || x.due <= 0 ? "✅ получено" : m === ym || !x.ended ? "🕒 идёт" : "⏳ ждём выплату"}`).join(" · ");
+    return s.accrued > 0 || s.received > 0
+      ? row("index.html", ruMonth(m), `начислено ${fmt(s.accrued)} · получено ${fmt(s.received)}${s.tax > 0 ? " · налог " + fmt(s.tax) : ""}${s.closed ? " · закрыт" : ""}${per ? "<br>" + per : ""}`, s.due > 0 ? (m === ym ? `<span style="color:var(--text-dim)">выплата в след. месяце</span>` : `<span class="bad">ещё ${fmt(s.due)}</span>`) : `<span class="ok">✅</span>`) : "";
+  }).join("");
+  $("cSalary").innerHTML = `<h2>Зарплата <a href="index.html">Получить →</a></h2>` + (rows || `<div class="empty">Начислений пока нет</div>`);
+
+  // 3. Пора оплатить
+  const pay = Calc.paymentsDue();
+  $("cPay").innerHTML = `<h2>Пора оплатить <a href="fin.html">Финансы →</a></h2>` + (pay.length
+    ? pay.map(p => row("fin.html", `${p.icon} ${esc(p.title)}`, p.den ? (p.late ? "⚠️ срок был " + p.den + "-го" : "до " + p.den + "-го") : "", fmt(p.sum) + " лей")).join("")
+    : `<div class="empty">Ничего срочного ✅</div>`);
+
+  // 3a. Годовой бюджет: сколько можно потратить сегодня (и ругань, если не слушаюсь)
+  try {
+    const y = YB.today(ym, ds), cy = $("cYB");
+    if (y) {
+      const col = y.lvl === "bad" ? "var(--red)" : y.lvl === "warn" ? "var(--orange)" : "var(--green)";
+      const pct = y.cap > 0 ? Math.min(100, Math.round(y.spent / y.cap * 100)) : 0;
+      cy.style.display = "";
+      cy.innerHTML = `<h2>Сегодня можно потратить <a href="budget-year.html">Бюджет →</a></h2>
+        <div style="text-align:center;padding:2px 0 8px"><div style="font-size:44px;font-weight:800;color:${col}">${fmt(y.allow)}<span style="font-size:16px;font-weight:600"> лей</span></div>
+        <div style="color:var(--text-dim);font-size:13px">потрачено сегодня ${fmt(Math.round(y.spentToday))} · ${y.spentToday > y.allow ? "перебор " + fmt(Math.round(y.spentToday - y.allow)) : "осталось " + fmt(Math.round(y.rest))}</div></div>
+        <div style="height:8px;border-radius:4px;background:var(--border);overflow:hidden"><div style="height:100%;width:${pct}%;background:${col}"></div></div>
+        <div style="color:var(--text-dim);font-size:12px;margin:4px 0 8px">месяц: ${fmt(Math.round(y.spent))} из ${fmt(Math.round(y.cap))} · дней осталось ${y.left}</div>
+        <div style="padding:9px 12px;border-radius:12px;background:var(--bg);border:1px solid ${col};font-size:14px;line-height:1.4">${esc(y.msg)}</div>`;
+    }
+  } catch (e) { console.warn("YB:", e); }
+
+  // 4. Скутер
+  const sc = Calc.scWanted(ym);
+  $("cScooter").innerHTML = `<h2>Скутер <a href="cash.html">Скутер →</a></h2>` + (sc.length
+    ? sc.map(w => row("cash.html", "🛵 " + esc(w.title), esc(w.note), w.plan ? "~" + fmt(w.plan) + " лей" : "")).join("")
+    : `<div class="empty">Менять и оплачивать пока нечего ✅</div>`);
+
+  // 4b. Резервная копия: напоминаем, если её нет или ей больше недели
+  const bd = Backup.daysSince(), cb = $("cBackup");
+  cb.innerHTML = (bd === null || bd >= 5)
+    ? `<h2>Копия данных <a href="settings.html">Настройки →</a></h2><div class="row" style="border:0;padding:0"><span>${bd === null ? "Копию ещё не делали" : "Последняя копия: " + bd + " дн. назад"}<small>Отправьте файл себе или сохраните в «Файлы» / iCloud</small></span></div><button class="btn btn-green" style="margin:10px 0 0" onclick="doShare()">📤 Отправить копию</button><button class="btn btn-gray" style="margin:8px 0 0;background:var(--border);color:var(--text)" onclick="doBackup()">💾 Скачать файл</button>`
+    : "";
+  cb.style.display = cb.innerHTML ? "" : "none";
+
+  // 4c. Проверка данных раз в сутки: показываем карточку только при настоящих ошибках
+  let ic = { errors: 0 };
+  try { ic = Integrity.daily(); } catch (e) { console.warn("Integrity:", e); }
+  const cc = $("cCheck");
+  cc.innerHTML = ic.errors > 0
+    ? `<h2>Проверка данных <a href="settings.html">Проверить →</a></h2><div class="row" style="border:0;padding:0"><span>⚠ Найдены расхождения: ${ic.errors}<small>Откройте «Настройки → Проверка данных», чтобы посмотреть, что не сходится</small></span></div>`
+    : "";
+  cc.style.display = cc.innerHTML ? "" : "none";
+
+  // 5. План месяца
+  const P = Calc.planSummary(ym);
+  if (!P) { $("cPlan").innerHTML = `<h2>План месяца <a href="plan.html">План →</a></h2><div class="empty">План на месяц ещё не создан</div>`; return; }
+  const pct = P.plan > 0 ? Math.min(100, Math.round(P.covered / P.plan * 100)) : 0;
+  const open = P.open.slice().sort((a, b) => b.left - a.left).slice(0, 5);
+  const diff = P.fact - P.plan;
+  const diffTxt = diff === 0 ? "ровно по плану" : diff < 0 ? "на " + fmt(-diff) + " меньше плана" : "на " + fmt(diff) + " больше плана";
+  const head = P.open.length
+    ? `<span>Осталось внести</span><b class="big" style="font-size:20px">${fmt(P.left)} лей</b>`
+    : `<span>✅ Все задачи закрыты</span><b class="big ok" style="font-size:20px">${pct}%</b>`;
+  $("cPlan").innerHTML = `<h2>План месяца <a href="plan.html">План →</a></h2>
+    <div class="row" style="border:0;padding-top:0">${head}</div>
+    <div class="bar"><i style="width:${pct}%"></i></div>
+    <div class="sub" style="margin:0 0 6px">Факт ${fmt(P.fact)} из ${fmt(P.plan)} лей${Math.round(-diff) === Math.round(P.left) ? "" : " (" + diffTxt + ")"} · не закрыто: ${P.open.length} из ${P.count}</div>` +
+    open.map(t => row("plan.html", esc(t.title), "", t.left > 0 ? fmt(t.left) + " лей" : "—")).join("");
+}
+
+/* ===== ＋ Быстрая операция: та же форма и тот же FinanceAPI, что в «Финансах» ===== */
+const Q_SY = { MDL: "лей", USD: "$", EUR: "€", RON: "RON", UAH: "грн", RUB: "₽", GBP: "£", CHF: "CHF" };
+const qWallets = () => Object.keys(State.getWallets() || {});
+const qCur = w => (AppStorage.get("valyuty", {}) || {})[w] || "MDL";
+const qKurs = c => c === "MDL" ? 1 : (+(AppStorage.get("kursy", {}) || {})[c] || 0);
+const qOpt = (a, s) => a.map(x => `<option${x === s ? " selected" : ""}>${esc(x)}</option>`).join("");
+const qPmOpts = () => UI.planMonthOptions();
+const qStamp = d => UI.date.stamp(d);
+let qTip = "Трата";
+function qClose() { $("ov").classList.remove("on"); }
+$("ov").addEventListener("click", e => { if (e.target.id === "ov") qClose(); });
+function qSheet(tip) {
+  qTip = tip;
+  const ws = qWallets(), cards = AppStorage.get("kartki", []) || [], cats = State.getCategories() || {};
+  const oldS = $("q_s") ? $("q_s").value : "", oldD = $("q_d") ? $("q_d").value : UI.date.local();
+  let h = `<div class="seg">${["Трата", "Доход", "Перевод"].map(x => `<button class="${x === tip ? "on" : ""}" onclick="qSheet('${x}')">${x}</button>`).join("")}</div>
+    <input id="q_s" inputmode="decimal" placeholder="Сумма" value="${esc(oldS)}"><label>Дата операции</label><input id="q_d" type="date" value="${esc(oldD)}">`;
+  if (tip === "Перевод") h += `<label>Откуда</label><select id="q_a" onchange="qCv()">${qOpt(ws)}</select><label>Куда</label><select id="q_b" onchange="qCv()">${qOpt(ws.concat(cards.map(c => "💳 " + c.nazvanie)), ws[1])}</select><input id="q_c" inputmode="decimal" placeholder="Сумма к зачислению" style="display:none">`;
+  else h += `<label>${tip === "Трата" ? "Кошелёк / кредитка" : "Кошелёк"}</label><select id="q_w">${qOpt(ws)}${tip === "Трата" ? cards.map(c => `<option value="card:${c.id}">💳 ${esc(c.nazvanie)} (доступно ${UI.fmt(Math.max(0, UI.r2((+c.limit || 0) - (+c.dolg || 0))))})</option>`).join("") : ""}</select><label>Категория</label><select id="q_k" onchange="qPod()">${qOpt((tip === "Трата" ? cats.expense : cats.income) || [])}</select><div id="q_pw"></div>
+    <label>📋 В план месяца</label><select id="q_pm">${qPmOpts().map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("")}</select>
+    <div class="mut">Нет нужной категории? Добавь в «Финансы» → «Разделы» → «Категории».</div>`;
+  h += `<input id="q_n" placeholder="Заметка (необязательно)"><div class="qerr" id="q_e"></div><button class="bt pri" onclick="qSubmit()">Сохранить</button><button class="bt" onclick="qClose()">Отмена</button>`;
+  $("sh").innerHTML = h; $("ov").classList.add("on");
+  if (tip === "Перевод") qCv(); else qPod();
+}
+// Подкатегории (2-й уровень) выбранной категории
+function qPod() {
+  const w = $("q_pw"); if (!w) return;
+  const a = (State.getSubCats(qTip === "Доход" ? "income" : "expense")[$("q_k").value]) || [];
+  w.innerHTML = a.length ? `<label>Подкатегория</label><select id="q_p"><option value="">— без подкатегории —</option>${a.map(x => `<option>${esc(x)}</option>`).join("")}</select>` : "";
+}
+function qCv() {
+  const a = $("q_a").value, b = $("q_b").value, c = $("q_c");
+  if (b.startsWith("💳 ") || qCur(a) === qCur(b)) { c.style.display = "none"; return; }
+  c.style.display = "block";
+  const s = UI.num($("q_s").value), ka = qKurs(qCur(a)), kb = qKurs(qCur(b));
+  if (s > 0 && ka && kb && !c.value) c.value = UI.r2(s * ka / kb);
+}
+function qSubmit() {
+  if (!guardAction("todayOp", 400)) return;
+  try {
+    const s = UI.num($("q_s").value), n = $("q_n").value.trim(), dt = qStamp($("q_d").value);
+    if (qTip === "Перевод") {
+      const a = $("q_a").value, b = $("q_b").value;
+      if (b.startsWith("💳 ")) {
+        const c = (AppStorage.get("kartki", []) || []).find(x => "💳 " + x.nazvanie === b);
+        if (!c) throw new Error("Карта не найдена");
+        FinanceAPI.payCard({ date: dt, wallet: a, cardId: c.id, amount: s, note: n });
+      } else if (qCur(a) === qCur(b)) FinanceAPI.transfer({ date: dt, fromWallet: a, toWallet: b, amount: s, note: n });
+      else FinanceAPI.convert({ date: dt, fromWallet: a, toWallet: b, amount: s, received: UI.num($("q_c").value), note: n });
+    } else {
+      const k = ($("q_k").value || "").trim();
+      if (!k) throw new Error("Выбери категорию");
+      const p = { date: dt, wallet: $("q_w").value, amount: s, category: k, sub: $("q_p") ? $("q_p").value : "", note: n, addCategory: true, pm: $("q_pm").value };
+      if (qTip === "Трата" && String(p.wallet).startsWith("card:")) FinanceAPI.cardBuy({ date: p.date, cardId: +String(p.wallet).slice(5), category: k, sub: p.sub, amount: s, note: n, pm: p.pm });
+      else if (qTip === "Трата") FinanceAPI.spend(p); else FinanceAPI.receive(p);
+    }
+    qClose(); render(); Notify.show("✅ Сохранено");
+  } catch (e) { Sound.play("err");$("q_e").textContent = typeof e === "string" ? e : e.message; }
+}
+
+render();
+Backup.persist();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); });
+window.addEventListener("pageshow", e => { if (e.persisted) render(); });
+window.addEventListener("storage", render);
+</script>
+</body>
+</html>

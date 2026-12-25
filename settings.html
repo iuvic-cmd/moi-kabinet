@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>⚙ Настройки</title>
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/components.css">
+  <style>
+    .container { max-width: 480px; margin: 0 auto; padding: 16px; padding-bottom: 90px; }
+    .header { margin-bottom: 20px; }
+    .header h1 { font-size: 24px; }
+    .card { background: var(--panel); border-radius: 16px; padding: 16px; margin-bottom: 16px; border: 1px solid var(--border); }
+    .card h3 { font-size: 16px; margin-bottom: 12px; color: var(--accent); }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 13px; color: var(--text-dim); margin-bottom: 4px; }
+    .form-control { width: 100%; padding: 12px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--bg); color: var(--text); font-size: 16px; }
+    .btn-save { width: 100%; padding: 14px; font-size: 16px; border-radius: 12px; background: var(--green); color: white; border: none; font-weight: 700; margin-top: 10px; cursor: pointer; }
+    .btn-blue { width: 100%; padding: 14px; font-size: 16px; border-radius: 12px; background: var(--accent); color: white; border: none; font-weight: 700; margin-top: 10px; cursor: pointer; }
+    .btn-danger { width: 100%; padding: 14px; font-size: 16px; border-radius: 12px; background: var(--red); color: white; border: none; font-weight: 700; margin-top: 10px; cursor: pointer; }
+    .hint { font-size: 13px; color: var(--text-dim); margin-bottom: 16px; line-height: 1.5; }
+    .file-input { display: none; }
+    .file-label { display: block; padding: 14px; background: var(--accent); color: #fff; text-align: center; border-radius: 12px; font-weight: 700; cursor: pointer; margin-top: 10px; }
+    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    .btn-sm-reset { padding: 12px; font-size: 13px; border-radius: 10px; border: none; font-weight: 600; cursor: pointer; color: #fff; }
+    .theme-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .theme-seg button { padding: 14px 6px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--bg); color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer; line-height: 1.4; }
+    .theme-seg button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+    textarea { width: 100%; min-height: 100px; font-family: monospace; font-size: 12px; padding: 10px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); color: var(--text); margin-top: 8px; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>⚙ Настройки</h1>
+  </div>
+
+  <!-- Тема -->
+  <div class="card">
+    <h3>🎨 Тема оформления</h3>
+    <div class="theme-seg" id="themeSeg">
+      <button data-mode="system" onclick="setTheme('system')">📱<br>Авто</button>
+      <button data-mode="light" onclick="setTheme('light')">☀️<br>Светлая</button>
+      <button data-mode="dark" onclick="setTheme('dark')">🌙<br>Тёмная</button>
+    </div>
+    <p class="hint" style="margin: 10px 0 0;">«Авто» повторяет настройку телефона. Выбор действует на всех страницах приложения.</p>
+  </div>
+
+  <!-- Звуки -->
+  <div class="card">
+    <h3>🔔 Звуки</h3>
+    <div class="theme-seg" id="sndSeg" style="grid-template-columns: repeat(2, 1fr);">
+      <button data-snd="1" onclick="setSnd(true)">🔔<br>Включены</button>
+      <button data-snd="0" onclick="setSnd(false)">🔕<br>Выключены</button>
+    </div>
+    <p class="hint" style="margin: 10px 0 0;">Звуки в стиле старой «аськи»: при переходе между вкладками, отметке задачи и сохранении. Если на iPhone включён беззвучный режим (переключатель сбоку), звука не будет.</p>
+  </div>
+
+  <!-- PIN -->
+  <div class="card">
+    <h3>🔐 PIN-код</h3>
+    <p class="hint" id="pinState"></p>
+    <div class="form-group">
+      <label>PIN (4 цифры)</label>
+      <input type="text" id="newPin" maxlength="4" inputmode="numeric" class="form-control" placeholder="0000">
+    </div>
+    <button class="btn-save" onclick="savePin()">💾 Включить / сменить PIN</button>
+    <button class="btn-danger" onclick="disablePin()">🔓 Выключить PIN</button>
+    <p class="hint" style="margin: 10px 0 0;">Это защита от случайного просмотра, а не шифрование.</p>
+  </div>
+
+  <!-- Тариф -->
+  <div class="card">
+    <h3>💰 Тариф</h3>
+    <div class="form-group">
+      <label>🌙 Ночной (лей)</label>
+      <input type="number" id="tariffNight" class="form-control" placeholder="74">
+    </div>
+    <div class="form-group">
+      <label>📦 Единый (лей)</label>
+      <input type="number" id="tariffAp" class="form-control" placeholder="54">
+    </div>
+    <div class="form-group">
+      <label>📅 Действует с</label>
+      <input type="date" id="tariffDate" class="form-control">
+    </div>
+    <button class="btn-save" onclick="saveTariff()">💾 Применить тариф</button>
+  </div>
+
+  <!-- Экспорт -->
+  <div class="card">
+    <h3>📤 Экспорт данных</h3>
+    <p class="hint">Выберите, что выгрузить: <b>всё сразу</b> (полная копия для восстановления) или одну тему — короткий файл, например только скутер или только долги. Затем формат.</p>
+    <div class="theme-seg" id="topicSeg" style="grid-template-columns: repeat(2, 1fr); gap:6px; margin-bottom:6px;"></div>
+    <p class="hint" id="topicHint" style="margin-top:0;"></p>
+    <div class="theme-seg" id="fmtSeg" style="grid-template-columns: repeat(2, 1fr);">
+      <button data-fmt="py" onclick="setFmt('py')">🐍 Текст<br>(Python)</button>
+      <button data-fmt="json" onclick="setFmt('json')">{ }<br>JSON</button>
+    </div>
+    <button class="btn-blue" onclick="shareExport()">📤 Отправить копию (Поделиться)</button>
+    <button class="btn-save" style="background: var(--accent);" onclick="downloadExport()">💾 Скачать файл</button>
+    <button class="btn-save" onclick="copyExport()">📋 Скопировать в буфер</button>
+    <button class="btn-save" style="background: var(--text-dim);" onclick="showExport()">👁 Показать текст</button>
+    <textarea id="exportBox" readonly style="display:none" placeholder="Здесь появится копия данных"></textarea>
+    <div id="exportStatus" class="hint" style="margin-top:10px;"></div>
+  </div>
+
+  <!-- Импорт -->
+  <div class="card">
+    <h3>📥 Импорт данных</h3>
+    <p class="hint">Вставьте текст копии (Python-формат, JSON или старая копия из «Финансов») или выберите файл. Формат определяется сам. Существующие данные с теми же ключами будут заменены; файл-тема (частичная копия) только дополняет, ничего не удаляя. Перед импортом автоматически делается снимок.</p>
+    <textarea id="importBox" placeholder="Вставь копию данных сюда"></textarea>
+    <button class="btn-save" onclick="importFromText()">📥 Импортировать</button>
+
+    <label for="fileInput" class="file-label">📂 Выбрать файл</label>
+    <input type="file" id="fileInput" class="file-input" accept=".json,.txt,.py,text/plain,application/json" onchange="handleFile(this)">
+    <div id="importStatus" class="hint" style="margin-top:10px;"></div>
+  </div>
+
+  <!-- Откат -->
+  <div class="card">
+    <h3>↩ Снимок для отката</h3>
+    <p class="hint" id="snapInfo"></p>
+    <button class="btn-blue" id="snapBtn" onclick="restoreSnap()">↩ Вернуть данные из снимка</button>
+    <p class="hint" style="margin: 10px 0 0;">Снимок создаётся автоматически перед импортом и сбросом. Повторное нажатие вернёт всё обратно: снимок и текущие данные меняются местами.</p>
+  </div>
+
+  <!-- Автокопии -->
+  <div class="card">
+    <h3>🛟 Автокопии на телефоне</h3>
+    <p class="hint">Хранится одна, самая свежая копия. Для надёжности отправляйте копию в iCloud.</p>
+    <div id="mirrorList"></div>
+    <button class="btn-blue" onclick="saveMirrorNow()">💾 Сохранить автокопию сейчас</button>
+  </div>
+
+  <!-- Проверка данных -->
+  <div class="card">
+    <h3>🩺 Проверка данных</h3>
+    <p class="hint">Сверяет балансы кошельков с журналом операций, суммы дней с тарифом, долги, карты и кредиты. Без вашего подтверждения ничего не меняет.</p>
+    <button class="btn-blue" onclick="runCheck()">🔍 Проверить сейчас</button>
+    <div id="checkOut" style="margin-top:10px"></div>
+  </div>
+
+  <!-- Сброс -->
+  <div class="card" style="border-color: var(--red);">
+    <h3 style="color: var(--red);">⚠️ Сброс данных</h3>
+    <p class="hint">Выбери, что удалить. Действие необратимо. Сначала сделай экспорт.</p>
+    <div class="btn-grid">
+      <button class="btn-sm-reset" style="background: var(--orange);" onclick="resetSection('days')">📦 Дни и учёт</button>
+      <button class="btn-sm-reset" style="background: var(--accent);" onclick="resetSection('fin')">💼 Финансы</button>
+      <button class="btn-sm-reset" style="background: var(--purple);" onclick="resetSection('cash')">🛵 Скутер</button>
+      <button class="btn-sm-reset" style="background: var(--green);" onclick="resetSection('plan')">📋 План</button>
+      <button class="btn-sm-reset" style="background: var(--text-dim); grid-column: 1 / -1;" onclick="resetSection('settings')">⚙ Настройки</button>
+    </div>
+    <button class="btn-danger" onclick="resetAllData()" style="margin-top:20px;">🗑 Сбросить ВСЁ</button>
+  </div>
+</div>
+
+<nav class="tabbar"><div class="in">
+  <a href="app.html#home"><span>🏠</span>Главная</a>
+  <a href="fin.html"><span>💼</span>Финансы</a>
+  <a href="app.html#calendar"><span>📅</span>Календарь</a>
+  <a href="app.html#goals"><span>🎯</span>Цели</a>
+  <a href="app.html#more" class="active"><span>☰</span>Ещё</a>
+</div></nav>
+
+<script src="js/lib/storage.js"></script>
+<script src="js/lib/ui.js"></script>
+<script src="js/lib/notify.js"></script>
+<script src="js/lib/theme.js"></script>
+<script src="js/lib/pin.js"></script>
+<script src="js/lib/backup.js"></script>
+<script src="js/domain/state.js"></script>
+<script src="js/domain/migrate.js"></script>
+<script>Schema.run();</script>
+<script src="js/domain/tariff.js"></script>
+<script src="js/domain/selectors.js"></script>
+<script src="js/domain/finance-api.js"></script>
+<script src="js/domain/cabinet.js"></script>
+<script src="js/lib/docs.js"></script>
+<script src="js/domain/integrity.js"></script>
+<script>
+  Theme.init();
+  const PREFIX = "cabinet.v1.";
+
+  // --- Тема ---
+  function refreshThemeButtons() {
+    const m = Theme.get();
+    document.querySelectorAll("#themeSeg button").forEach(b => b.classList.toggle("on", b.dataset.mode === m));
+  }
+  function refreshSnd() { const on = Sound.isOn() ? "1" : "0"; document.querySelectorAll("#sndSeg button").forEach(b => b.classList.toggle("on", b.dataset.snd === on)); }
+  function setSnd(v) { Sound.set(v); refreshSnd(); }
+  refreshSnd(); window.addEventListener("snd-change", refreshSnd);
+  function setTheme(mode) { Theme.set(mode); refreshThemeButtons(); }
+  refreshThemeButtons();
+
+  // --- PIN ---
+  function refreshPin() {
+    document.getElementById("pinState").textContent =
+      AppStorage.get("pin_on", false) === true ? "PIN включён." : "PIN выключен. Введите 4 цифры и нажмите «Включить».";
+  }
+  function savePin() {
+    const pin = document.getElementById("newPin").value.trim();
+    if (!/^\d{4}$/.test(pin)) return Notify.error("PIN должен состоять из 4 цифр");
+    AppStorage.set("pin", pin);
+    AppStorage.set("pin_on", true);
+    try { sessionStorage.setItem("cabUnlocked", "true"); } catch (e) {}
+    document.getElementById("newPin").value = "";
+    refreshPin();
+    Notify.show("✅ PIN включён");
+  }
+  function disablePin() {
+    if (!confirm("Выключить PIN-код?")) return;
+    AppStorage.set("pin_on", false);
+    refreshPin();
+    Notify.show("PIN выключен");
+  }
+  refreshPin();
+
+  // --- Тариф ---
+  function saveTariff() {
+    const night = parseInt(document.getElementById("tariffNight").value);
+    const ap = parseInt(document.getElementById("tariffAp").value);
+    const date = document.getElementById("tariffDate").value;
+    if (!(night > 0) || !(ap > 0)) return Notify.error("Введите цены");
+    if (!date) return Notify.error("Укажите дату");
+    Tariff.setNewRate(date, night, ap);
+    Notify.show(`✅ Тариф с ${date}: 🌙${night} / 📦${ap}`);
+  }
+
+  // --- Экспорт / импорт: Python-текст и JSON (сборка копии — в backup.js) ---
+  let exportFmt = "py";
+  try { exportFmt = localStorage.getItem("export_fmt") === "json" ? "json" : "py"; } catch (e) {}
+  // Тема экспорта: "" — всё, иначе id темы из Backup.themes
+  let exportTopic = "";
+  try { exportTopic = localStorage.getItem("export_topic") || ""; } catch (e) {}
+  if (exportTopic && !Backup.theme(exportTopic)) exportTopic = "";
+  function setTopic(id) {
+    exportTopic = id || "";
+    try { localStorage.setItem("export_topic", exportTopic); } catch (e) {}
+    refreshTopic();
+    document.getElementById("exportBox").style.display = "none";
+    setExportStatus("");
+  }
+  function refreshTopic() {
+    const seg = document.getElementById("topicSeg");
+    const items = [{ id: "", icon: "📦", name: "Всё сразу", hint: "полная копия всех данных (для восстановления)" }].concat(Backup.themes);
+    seg.innerHTML = items.map(t => `<button data-topic="${t.id}" class="${t.id === exportTopic ? "on" : ""}" onclick="setTopic('${t.id}')">${t.icon} ${t.name}</button>`).join("");
+    const cur = items.find(t => t.id === exportTopic) || items[0];
+    document.getElementById("topicHint").textContent = cur.hint + (cur.id ? ". Файл темы — частичная копия: при импорте он дополняет данные, ничего не удаляя." : ".");
+  }
+  function setFmt(f) {
+    exportFmt = f;
+    try { localStorage.setItem("export_fmt", f); } catch (e) {}
+    refreshFmt();
+    document.getElementById("exportBox").style.display = "none";
+  }
+  function refreshFmt() {
+    document.querySelectorAll("#fmtSeg button").forEach(b => b.classList.toggle("on", b.dataset.fmt === exportFmt));
+  }
+  refreshFmt();
+  refreshTopic();
+
+  // Разбор копии (Python-текст, JSON, старый формат «Финансов») — в backup.js
+  const parseBackup = t => Backup.parse(t);
+
+  function importFromText() {
+    const text = document.getElementById("importBox").value.trim();
+    if (!text) return Notify.error("Вставь данные");
+    let writing = false;
+    try {
+      const { data, failed, legacy, part } = parseBackup(text);
+      const keys = Object.keys(data);
+      if (!keys.length) return Notify.error("В данных нет ключей приложения");
+      const th = part ? Backup.theme(part) : null;
+      if (part) {
+        // Частичная копия (файл темы): заменяем только ключи из файла, операции сливаем по номерам, остальное не трогаем
+        if (!confirm(`Это частичная копия «${th ? th.name : part}». Ключей: ${keys.length}. Данные из файла заменят одноимённые, остальное останется как есть. Продолжить?`)) return;
+      } else if (!confirm(`Заменить текущие данные? Будет записано ключей: ${keys.length}.`)) return;
+      if (!Backup.ensureSnapshot()) return;
+      writing = true;
+      // «Заменить»: сначала убираем ключи приложения, которых нет в копии (кроме снимка).
+      // Копия «Финансов» старого формата содержит только часть данных — её дописываем поверх.
+      if (!legacy && !part) {
+        AppStorage.keys().forEach(n => { if (!/^(snap_|backup_)/.test(n) && !((PREFIX + n) in data)) AppStorage.remove(n); });
+      }
+      if (part && (PREFIX + "ops") in data) data[PREFIX + "ops"] = Backup.mergeOps(AppStorage.get("ops", []), data[PREFIX + "ops"]);
+      const bk = PREFIX + "budget_own";
+      if (part && bk in data) data[bk] = Object.assign({}, AppStorage.get("budget_own", {}), data[bk]);
+      keys.forEach(k => localStorage.setItem(k, JSON.stringify(data[k])));
+      const warn = failed.length ? ` Не разобрано: ${failed.join(", ")}.` : "";
+      document.getElementById("importStatus").textContent = `Импортировано ключей: ${keys.length}.${warn}`;
+      Notify.show(`✅ Импортировано ключей: ${keys.length}. Перезагрузка...`);
+      setTimeout(() => location.reload(), failed.length ? 3500 : 1000);
+    } catch (e) {
+      if (writing) { try { Backup.restoreSnapshot(); return Notify.error("Импорт не удался, прежние данные возвращены: " + e.message); } catch (e2) {} }
+      Notify.error("Ошибка импорта: " + e.message);
+    }
+  }
+
+  function handleFile(input) {
+    const file = input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      document.getElementById("importBox").value = e.target.result;
+      importFromText();
+    };
+    reader.readAsText(file);
+  }
+
+  // --- Сброс ---
+  function resetSection(section) {
+    const names = {
+      days: "Дни учёта (календарь, заказы, лог, закрытые месяцы зарплаты)",
+      fin: "Финансы (кошельки, операции, долги, кредиты)",
+      cash: "Скутер (пробег, заправки, ТО)",
+      plan: "План и бюджет (месяцы, автозадачи, настройки)",
+      settings: "Настройки смен, подмоги, тариф, PIN"
+    };
+    if (!confirm(`Удалить раздел «${names[section]}»? Это необратимо.`)) return;
+    if (!Backup.ensureSnapshot()) return;
+
+    let keysToRemove = [];
+    if (section === "days") keysToRemove = ["days", "orders_log", "salary_closed", "salary_pc"];
+    else if (section === "fin") keysToRemove = [
+      "wallets", "ops", "categories",
+      "celi", "dolgi", "regulyarnye", "kredity", "kartki",
+      "valyuty", "kursy", "lombard", "lombard_info", "aktivy", "arhiv",
+      "budgets_m", "salary_pc", "integrity_base", "integrity_last"
+    ];
+    else if (section === "cash") keysToRemove = ["scooter", "scooter_fuel", "mileage_log", "comp_oil", "comp_air_filter", "comp_belt", "comp_brakes", "scooter_expenses",
+      "official_tech", "official_tax", "official_insurance", "scooter_undo"];
+    else if (section === "plan") keysToRemove = ["plans", "plan", "plan_archive", "plan_cfg", "plan_auto_off", "budget_own", "budget_cfg"];
+    else if (section === "settings") keysToRemove = ["shift", "help", "roster", "tariff", "pin", "pin_on"];
+
+    keysToRemove.forEach(k => AppStorage.remove(k));
+    Notify.show(`✅ Раздел «${names[section]}» удален`);
+    setTimeout(() => location.reload(), 800);
+  }
+
+  function resetAllData() {
+    if (!confirm("ВНИМАНИЕ! Удалить ВСЕ данные приложения?")) return;
+    if (!Backup.ensureSnapshot()) return;
+    Object.keys(localStorage).forEach(key => {
+      if (key.startsWith(PREFIX) && !key.startsWith(PREFIX + "snap_")) localStorage.removeItem(key);
+    });
+    // Сбросили намеренно: автокопия не должна «воскрешать» данные при следующем запуске
+    Promise.all([Backup.markReset(), window.Docs ? Docs.clear().catch(() => {}) : 0]).then(() => { alert("Данные удалены. Перезагрузка."); location.reload(); });
+  }
+
+  // --- Снимок для отката ---
+  function refreshSnap() {
+    const i = Backup.snapshotInfo(), el = document.getElementById("snapInfo"), b = document.getElementById("snapBtn");
+    if (!i) { el.textContent = "Снимка пока нет."; b.disabled = true; b.style.opacity = 0.5; return; }
+    el.textContent = `Снимок от ${new Date(i.at).toLocaleString("ru-RU")}, ключей: ${i.count}.`;
+    b.disabled = false; b.style.opacity = 1;
+  }
+  function restoreSnap() {
+    const i = Backup.snapshotInfo();
+    if (!i) return Notify.error("Снимка нет");
+    if (!confirm(`Вернуть данные из снимка от ${new Date(i.at).toLocaleString("ru-RU")}? Текущие данные заменятся, но их можно вернуть повторным нажатием.`)) return;
+    try {
+      const n = Backup.restoreSnapshot();
+      Notify.show(`✅ Возвращено ключей: ${n}. Перезагрузка...`);
+      setTimeout(() => location.reload(), 1000);
+    } catch (e) { Notify.error(e.message); }
+  }
+  refreshSnap();
+
+
+  // --- Экспорт: статус, показать, скопировать, скачать ---
+  function setExportStatus(msg) {
+    const el = document.getElementById("exportStatus");
+    if (el) el.textContent = msg || "";
+  }
+  // Показывает текст копии в поле (запасной путь: выделить и скопировать вручную)
+  function revealExport(text) {
+    const box = document.getElementById("exportBox");
+    box.value = text;
+    box.style.display = "block";
+    try { box.focus(); box.select(); box.setSelectionRange(0, text.length); } catch (e) {}
+  }
+  function showExport() {
+    try {
+      const { text, count } = Backup.build(exportFmt, exportTopic || null);
+      if (!count) return Notify.error(exportTopic ? "По этой теме данных нет" : "Нет данных для копии");
+      revealExport(text);
+      setExportStatus(`Ключей: ${count}. Текст можно выделить и скопировать вручную.`);
+    } catch (e) { Notify.error("Не удалось: " + (e && e.message || e)); setExportStatus("Ошибка: " + (e && e.message || e)); }
+  }
+  async function copyExport() {
+    try {
+      const r = await Backup.copy(exportFmt, exportTopic || null);
+      setExportStatus(`Скопировано в буфер обмена. Ключей: ${r.count}.`);
+      Notify.show("✅ Скопировано в буфер");
+    } catch (e) {
+      // Буфер недоступен — показываем текст, чтобы экспорт всё равно можно было сделать
+      if (e && e.text) revealExport(e.text);
+      else { try { const b = Backup.build(exportFmt, exportTopic || null); if (b.count) revealExport(b.text); } catch (e2) {} }
+      const msg = (e && e.message) || String(e);
+      setExportStatus(msg);
+      Notify.error("Не удалось скопировать: " + msg);
+    }
+  }
+  function downloadExport() {
+    try {
+      const n = Backup.download(exportFmt, exportTopic || null);
+      setExportStatus(`Файл скачан. Ключей: ${n}.`);
+      Notify.show("✅ Файл скачан");
+    } catch (e) {
+      const msg = (e && e.message) || String(e);
+      setExportStatus("Не удалось скачать: " + msg);
+      Notify.error("Не удалось: " + msg);
+    }
+  }
+
+  // --- Отправить копию ---
+  async function shareExport() {
+    try {
+      const r = await Backup.share(exportFmt, exportTopic || null);
+      if (r.cancelled) return;
+      setExportStatus(r.shared ? `Копия отправлена. Ключей: ${r.count}.` : `Меню «Поделиться» недоступно, файл скачан. Ключей: ${r.count}.`);
+      Notify.show(r.shared ? "✅ Копия отправлена" : "✅ Файл скачан");
+    } catch (e) { Notify.error("Не удалось: " + e.message); }
+  }
+
+  // --- Автокопии ---
+  // Одна строка на копию: «последняя» не дублирует копию своего дня, старые свёрнуты
+  function mirrorRow(x) {
+    const d = new Date(x.at), now = new Date(), y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    const day = d.toDateString() === now.toDateString() ? "Сегодня" : d.toDateString() === y.toDateString() ? "Вчера"
+      : d.toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
+    const time = d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+    return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--border);font-size:15px">
+        <span><b>${day}, ${time}</b><br><span class="hint" style="margin:0">операций: ${x.ops}</span></span>
+        <button class="btn-sm-reset" style="background:var(--accent);flex:0 0 auto" data-k="${UI.esc(x.key)}" onclick="restoreMirrorBtn(this.dataset.k)">♻ Вернуть</button></div>`;
+  }
+  async function refreshMirror() {
+    const el = document.getElementById("mirrorList"), all = await Backup.mirrorList();
+    const list = all.filter(x => x.key !== "latest" || !all.some(o => o.key !== "latest" && o.at === x.at));
+    if (!list.length) { el.innerHTML = `<p class="hint">Автокопий пока нет. Они появятся после первых изменений данных.</p>`; return; }
+    const older = list.slice(1);
+    el.innerHTML = mirrorRow(list[0]) + (older.length
+      ? `<details><summary style="padding:12px 0;color:var(--accent);font-weight:600;cursor:pointer">Старые копии (${older.length})</summary>${older.map(mirrorRow).join("")}</details>`
+      : "");
+  }
+  async function saveMirrorNow() {
+    const ok = await Backup.autoSave();
+    Notify.show(ok ? "✅ Автокопия сохранена" : "Данные не менялись или копия уже свежая");
+    refreshMirror();
+  }
+  async function restoreMirrorBtn(key) {
+    if (!confirm("Вернуть данные из этой автокопии? Текущие данные заменятся (перед этим сделается снимок для отката).")) return;
+    try { const n = await Backup.restoreMirror(key); Notify.show(`✅ Возвращено ключей: ${n}. Перезагрузка...`); setTimeout(() => location.reload(), 1000); }
+    catch (e) { Notify.error(e.message); }
+  }
+  refreshMirror();
+
+  // --- Проверка данных ---
+  const FIX_TEXT = {
+    base: ["Принять остатки как исходные", "Балансы кошельков не изменятся: расхождение перестанет считаться ошибкой, дальше проверка ловит только новые. Делайте это, только если остатки в приложении верны."],
+    reopen: ["Открыть периоды", "Закрытые периоды зарплаты без получений будут открыты снова."]
+  };
+  function runCheck() {
+    const r = Integrity.check(), el = document.getElementById("checkOut");
+    const icon = { error: "🔴", warn: "🟡", info: "🔵" };
+    el.innerHTML = `<div class="hint" style="margin-bottom:8px">Проверено: операций ${r.stats.ops}, кошельков ${r.stats.wallets}, дней ${r.stats.days}.</div>` +
+      (r.issues.length ? r.issues.map((i, n) => `<div style="padding:10px 0;border-top:1px solid var(--border);font-size:14px;line-height:1.45">${icon[i.level]} <b>${UI.esc(i.title)}</b><div class="hint" style="margin:2px 0 6px">${UI.esc(i.detail)}</div>${i.fix ? `<button class="btn-sm-reset" style="background:var(--accent)" data-fix="${i.fix}" onclick="applyFix(this.dataset.fix)">🛠 ${FIX_TEXT[i.fix][0]}</button>` : ""}</div>`).join("")
+        : `<div style="padding:10px 0">✅ <b>Всё сходится.</b> Расхождений не найдено.</div>`);
+    AppStorage.set("integrity_last", { day: UI.date.local(), at: r.at, errors: r.errors, warns: r.warns });
+  }
+  function applyFix(code) {
+    const t = FIX_TEXT[code];
+    if (!t || !confirm(t[0] + "?\n\n" + t[1])) return;
+    if (!Backup.ensureSnapshot()) return;
+    try { const n = Integrity.fix(code); Notify.show("✅ Готово (" + n + ")"); } catch (e) { Notify.error(e.message); }
+    runCheck();
+  }
+
+  // Инициализация тарифа
+  const rates = Tariff.getForDate(UI.date.local());
+  document.getElementById("tariffNight").value = rates.night;
+  document.getElementById("tariffAp").value = rates.ap;
+  document.getElementById("tariffDate").value = UI.date.local();
+</script>
+</body>
+</html>

@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>🧮 Выход из долгов</title>
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/components.css">
+<style>
+.container{max-width:560px;padding-bottom:100px}
+h1{font-size:28px;margin:4px 0 4px}
+h2{font-size:15px;margin:4px 0 10px;color:var(--text-dim);font-weight:600}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px}
+.mut{color:var(--text-dim);font-size:13px;line-height:1.4}
+.g{color:var(--green)}.r{color:var(--red)}.o{color:var(--orange)}
+.big{font-size:32px;font-weight:800;margin:2px 0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--border)}
+.card>.row:first-of-type,.card>h2+.row{border-top:0}
+.row b{white-space:nowrap}
+.two{display:flex;gap:10px}.two>div{flex:1}
+.seg{display:flex;gap:6px;margin:4px 0 10px}
+.seg button{flex:1;padding:9px 6px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--text);font-weight:600;font-size:13px;cursor:pointer}
+.seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.fld label{display:block;font-size:13px;color:var(--text-dim);margin:8px 0 3px}
+.fld input,.dbt input[type=number]{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--subtle-bg);color:var(--text);font-size:16px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chips button{padding:7px 11px;border-radius:16px;border:1px solid var(--border);background:transparent;color:var(--text);font-size:13px;cursor:pointer}
+.chips button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.tm{border-top:1px solid var(--border);padding:10px 0}.tm:first-of-type{border-top:0}
+.tmh{display:flex;justify-content:space-between;font-size:15px;margin-bottom:4px}
+.tml{display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:2px 0 2px 10px}
+.tml small{color:var(--text-dim);font-size:12px}
+.tmf{font-size:12px;color:var(--text-dim);padding:3px 0 0 10px}
+.pri{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}.pri button{width:40px;height:34px;border-radius:10px;border:1px solid var(--border);background:transparent;font-size:17px;cursor:pointer}.pri button.on{background:var(--accent);border-color:var(--accent)}.pri .pl{flex-basis:100%}
+.dbt{border-top:1px solid var(--border);padding:10px 0}
+.card>.dbt:first-of-type,.card>h2+.dbt{border-top:0}
+.dbt .top{display:flex;align-items:center;gap:10px}
+.dbt .top input[type=checkbox]{width:22px;height:22px;flex:none}
+.dbt .top .nm{flex:1;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.dbt .top b{white-space:nowrap}
+.dbt .ed{display:flex;gap:6px;margin-top:8px}
+.dbt .ed div{flex:1}
+.dbt .ed span{display:block;font-size:11px;color:var(--text-dim);margin-bottom:2px}
+.dbt.off{opacity:.45}
+.warn{background:var(--warn-bg);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.4;margin-bottom:10px}
+.bad{background:var(--red-bg);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.4;margin-bottom:10px}
+.ord{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border);font-size:14px}
+.card>.ord:first-of-type,.card>h2+.ord{border-top:0}
+.ord .n{width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.ord .t{flex:1;min-width:0}
+.ord .s{font-size:12px;color:var(--text-dim)}
+svg.chart{width:100%;height:auto;display:block}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--text-dim);margin-top:4px;flex-wrap:wrap}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.btn-line{display:block;text-align:center;text-decoration:none;background:var(--panel);color:var(--text);border:1px solid var(--border);padding:12px;border-radius:12px;font-weight:600;font-size:15px;margin-bottom:8px;width:100%;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🧮 Выход из долгов</h1>
+  <div class="mut" style="margin-bottom:12px">Симулятор на основе ваших кредитов, карт, ломбарда и долгов людям. Данные в «Финансах» он не меняет.</div>
+  <div id="app"></div>
+  <div class="mut" style="text-align:center;margin-top:6px">Расчёт приблизительный: ставки и платежи берутся такими, как заданы в приложении, новые долги не учитываются.</div>
+</div>
+
+<nav class="tabbar"><div class="in">
+  <a href="app.html#home"><span>🏠</span>Главная</a>
+  <a href="fin.html"><span>💼</span>Финансы</a>
+  <a href="app.html#calendar"><span>📅</span>Календарь</a>
+  <a href="app.html#goals"><span>🎯</span>Цели</a>
+  <a href="app.html#more" class="active"><span>☰</span>Ещё</a>
+</div></nav>
+
+<script src="js/lib/storage.js"></script>
+<script src="js/lib/ui.js"></script>
+<script src="js/lib/notify.js"></script>
+<script src="js/lib/guard.js"></script>
+<script src="js/lib/theme.js"></script>
+<script src="js/lib/pin.js"></script>
+<script src="js/lib/backup.js"></script>
+<script src="js/domain/state.js"></script>
+<script src="js/domain/migrate.js"></script>
+<script>Schema.run();</script>
+<script src="js/domain/selectors.js"></script>
+<script src="js/domain/tariff.js"></script>
+<script src="js/domain/finance-api.js"></script>
+<script src="js/domain/cabinet.js"></script>
+<script src="js/domain/plan.js"></script>
+<script src="js/domain/debtsim.js"></script>
+<script>
+(function () {
+  const esc = UI.esc, r2 = UI.r2;
+  const fmt = n => Math.round(n).toLocaleString("ru-RU").replace(/\u00a0/g, " ");
+  const KEY = "debt_sim";
+  const MO = UI.MONTHS;
+  const cur = UI.date.month();
+
+  // Настройки сценария (хранятся на устройстве): budget=null — «только минимальные платежи»
+  let S = Object.assign({ budget: null, strategy: "avalanche", lump: 0, off: {}, ov: {}, pri: {}, target: 12 }, AppStorage.get(KEY, {}) || {});
+  if (!S.off || typeof S.off !== "object") S.off = {};
+  if (!S.ov || typeof S.ov !== "object") S.ov = {};
+  if (!S.pri || typeof S.pri !== "object") S.pri = {};
+  if (!S.bm || typeof S.bm !== "object") S.bm = {};   // бюджет по месяцам: { "ГГГГ-ММ": сумма }, пусто — общий бюджет
+  const budgetsArr = () => Array.from({ length: 120 }, (_, i) => { const v = S.bm[UI.date.shift(cur, i + 1)]; return v == null || v === "" ? null : +v; });
+  const PRI = { 1: ["🔥", "Срочно: торопит, нервничает"], 2: ["⚠️", "Важно: ждёт, но помнит"], 3: ["😐", "Обычный"], 4: ["😌", "Спокойный: может подождать"] };
+  const save = () => AppStorage.set(KEY, S);
+
+  const monthName = m => { const ym = UI.date.shift(cur, m); return MO[+ym.slice(5, 7) - 1] + " " + ym.slice(0, 4); };
+  const span = m => { const y = Math.floor(m / 12), k = m % 12; return (y ? y + " г. " : "") + (k || !y ? k + " мес." : "").trim(); };
+
+  // Долги из приложения -> единый список для симулятора
+  function loadDebts() {
+    const out = [], kursy = AppStorage.get("kursy", {}) || {};
+    const conv = (v, cur) => cur && cur !== "MDL" && +kursy[cur] ? r2(v * +kursy[cur]) : v;
+    (AppStorage.get("kredity", []) || []).forEach(k => {
+      if (!(+k.ostatok > 0.005)) return;
+      out.push({ id: "k" + k.id, icon: "🏛", name: k.nazvanie, kind: "annual", bal: +k.ostatok, rate: +k.stavka || 0, min: +k.plat || 0, den: +k.den || 0, note: "кредит" });
+    });
+    (AppStorage.get("kartki", []) || []).forEach(c => {
+      if (!(+c.dolg > 0.005)) return;
+      const hasMin = +c.min > 0;
+      out.push({ id: "c" + c.id, icon: "💳", name: c.nazvanie, kind: "annual", bal: +c.dolg, rate: +c.stavka || 0, min: hasMin ? +c.min : r2(+c.dolg * 0.05), den: +c.den || 0, note: "кредитка" + (hasMin ? "" : " · мин. платёж не задан, взято 5%") });
+    });
+    const info = AppStorage.get("lombard_info", {}) || {}, lr = +info.stavka || 0;
+    (AppStorage.get("lombard", []) || []).forEach(b => {
+      if (!(+b.ostatok > 0.005)) return;
+      // Запись вида «15000+27000+35000» (ничего ещё не выкуплено) — это три отдельных займа: проценты считаются от каждого
+      // займа целиком, пока он не выкуплен полностью, а частичный платёж их не уменьшает.
+      const parts = /^[\d\s+]+$/.test(String(b.nazvanie || "")) ? String(b.nazvanie).split("+").map(x => +x.replace(/\s/g, "")).filter(x => x > 0) : [];
+      const split = parts.length > 1 && Math.abs(parts.reduce((a, x) => a + x, 0) - (+b.summa || 0)) < 1 && Math.abs((+b.ostatok) - (+b.summa || 0)) < 0.01;
+      const loans = split ? parts.map((x, k) => ({ id: "l" + b.id + "_" + k, name: "Заём " + fmt(x), bal: x, ib: x })) : [{ id: "l" + b.id, name: b.nazvanie, bal: +b.ostatok, ib: +b.summa || +b.ostatok }];
+      loans.forEach(L => out.push({ id: L.id, parent: "l" + b.id, icon: "🥇", name: L.name, kind: "monthly", bal: L.bal, ib: L.ib, rate: lr, min: r2(L.ib * lr / 100), den: +info.den || 0, note: "ломбард · " + lr + "% в месяц от суммы займа " + fmt(L.ib) + ", пока не выкуплен целиком" }));
+    });
+    (AppStorage.get("dolgi", []) || []).forEach(d => {
+      if (d.napr !== "Я должен" || !(+d.ostatok > 0.005)) return;
+      out.push({ id: "d" + d.id, icon: "🤝", name: d.kto, kind: "annual", bal: conv(+d.ostatok, d.val), rate: 0, min: 0, note: "долг человеку · без процентов" });
+    });
+    return out.map(d => {
+      const o = S.ov[d.id] || {};
+      const x = Object.assign({}, d, { on: !S.off[d.id], pri: +S.pri[d.id] || +S.pri[d.parent] || 3 });
+      if (o.bal != null) x.bal = o.bal;
+      if (o.rate != null) x.rate = o.rate;
+      if (o.min != null) x.min = o.min;
+      x.mr = x.kind === "monthly" ? x.rate / 100 : x.rate / 1200;
+      if (x.kind === "monthly") { x.mi = o.min == null; if (x.mi) x.min = r2(x.ib * x.rate / 100); } // минимум по займу ломбарда = проценты за месяц
+      return x;
+    });
+  }
+
+  function avgIncome() {
+    try {
+      const v = [1, 2, 3].map(i => Calc.salary(UI.date.shift(cur, -i)).accrued).filter(x => x > 0);
+      return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : 0;
+    } catch (e) { return 0; }
+  }
+
+  const COLORS = ["#007aff", "#ff9500", "#34c759", "#af52de", "#ff3b30", "#5ac8fa", "#ffcc00", "#8e8e93"];
+  // Накопительный график остатка по каждому долгу на H месяцев; пунктир — «только минимум»
+  function chart(plan, base, H) {
+    const W = 320, Ht = 190, L = 40, R = 8, T = 10, B = 24;
+    const at = (ser, i, never) => i < ser.length ? ser[i] : (never ? ser[ser.length - 1] : 0);
+    const per = plan.per.map(d => ({ name: d.name, v: Array.from({ length: H + 1 }, (_, i) => at(d.ser, i, plan.never)) }));
+    const tot = Array.from({ length: H + 1 }, (_, i) => per.reduce((a, d) => a + d.v[i], 0));
+    const bs = Array.from({ length: H + 1 }, (_, i) => at(base.series, i, base.never));
+    const maxV = Math.max(plan.series[0], ...bs, 1);
+    const X = i => L + (W - L - R) * i / H, Y = v => T + (Ht - T - B) * (1 - v / maxV);
+    let cum = new Array(H + 1).fill(0), layers = "";
+    per.forEach((d, k) => {
+      const lo = cum.slice(), hi = cum.map((c, i) => c + d.v[i]);
+      const pts = hi.map((v, i) => X(i).toFixed(1) + "," + Y(v).toFixed(1)).concat(lo.map((v, i) => [X(i), Y(v)]).reverse().map(q => q[0].toFixed(1) + "," + q[1].toFixed(1)));
+      layers += `<polygon points="${pts.join(" ")}" fill="${COLORS[k % COLORS.length]}" fill-opacity=".75"/>`;
+      cum = hi;
+    });
+    const ticks = [0, .5, 1].map(f => `<line x1="${L}" x2="${W - R}" y1="${Y(maxV * f).toFixed(1)}" y2="${Y(maxV * f).toFixed(1)}" stroke="currentColor" opacity=".12"/><text x="${L - 4}" y="${(Y(maxV * f) + 3).toFixed(1)}" font-size="9" fill="currentColor" opacity=".6" text-anchor="end">${f ? fmt(maxV * f) : 0}</text>`).join("");
+    const step = H <= 12 ? 1 : H <= 24 ? 3 : H <= 60 ? 6 : 12;
+    let xl = "";
+    for (let i = 0; i <= H; i += step) xl += `<text x="${X(i).toFixed(1)}" y="${Ht - 8}" font-size="9" fill="currentColor" opacity=".6" text-anchor="${i === 0 ? "start" : "middle"}">${i === 0 ? "сейчас" : i}</text>`;
+    const base_line = `<polyline fill="none" stroke="currentColor" opacity=".55" stroke-width="2" stroke-dasharray="4 3" points="${bs.map((v, i) => X(i).toFixed(1) + "," + Y(v).toFixed(1)).join(" ")}"/>`;
+    const done = plan.months <= H && !plan.never ? `<line x1="${X(plan.months).toFixed(1)}" x2="${X(plan.months).toFixed(1)}" y1="${T}" y2="${Y(0).toFixed(1)}" stroke="var(--green)" stroke-width="2"/><text x="${X(plan.months).toFixed(1)}" y="${T + 8}" font-size="9" fill="var(--green)" text-anchor="${plan.months > H * .7 ? "end" : "start"}" dx="${plan.months > H * .7 ? -3 : 3}">✓ ${plan.months} мес.</text>` : "";
+    return `<svg class="chart" viewBox="0 0 ${W} ${Ht}" role="img" aria-label="График остатка долга на ${H} мес.">${ticks}${layers}${base_line}${done}${xl}</svg>
+      <div class="legend">${per.map((d, k) => `<span><i style="background:${COLORS[k % COLORS.length]}"></i>${esc(d.name)}</span>`).join("")}<span><i style="background:currentColor;opacity:.55"></i>только минимум</span></div>`;
+  }
+
+  function render() {
+    const debts = loadDebts();
+    const app = UI.$("app");
+    if (!debts.length) {
+      app.innerHTML = `<div class="card"><div class="big">🎉</div><div style="font-weight:600">Долгов нет</div><div class="mut" style="margin:6px 0 10px">Ни кредитов, ни кредитных карт с долгом, ни ломбарда, ни долгов людям. Добавьте их в «Финансах», и симулятор их подхватит.</div><a class="btn-line" href="fin.html">Открыть «Финансы»</a></div>`;
+      return;
+    }
+    const active = debts.filter(d => d.on);
+    const minRun = DebtSim.simulate(debts, { strategy: "min" });
+    const mins = minRun.mins;
+    const income = avgIncome();
+    curMins = mins;
+    const budget = S.budget == null ? mins : Math.max(0, S.budget);
+    const strategy = S.strategy;
+    const H = Math.max(1, Math.min(600, Math.round(S.target || 12)));
+    const bms = budgetsArr(), hasBm = bms.some(x => x != null);
+    const plan = DebtSim.simulate(debts, { budget, budgets: bms, strategy, lump: S.lump });
+    const plus = DebtSim.simulate(debts, { budget: budget + 100, budgets: bms.map(x => x == null ? null : x + 100), strategy, lump: S.lump });
+    const total = r2(active.reduce((a, d) => a + d.bal, 0));
+
+    let h = "";
+
+    // Итог
+    h += `<div class="card"><h2>Всего долгов</h2><div class="big r">${fmt(total)} лей</div>
+      <div class="mut">Минимальные платежи: <b>${fmt(mins)}</b> лей в месяц${income ? " · средний доход ≈ " + fmt(income) + " лей" : ""}${income && mins ? " · долги съедают " + Math.round(mins / income * 100) + "% дохода" : ""}</div></div>`;
+
+    // Долги
+    h += `<div class="card"><h2>Что гасим (можно править: это только для расчёта)</h2>` + debts.map(d => `
+      <div class="dbt ${d.on ? "" : "off"}" data-id="${esc(d.id)}">
+        <div class="top"><input type="checkbox" data-act="on" ${d.on ? "checked" : ""} aria-label="Учитывать"><div class="nm">${d.icon} ${esc(d.name)}</div><b>${fmt(d.bal)}</b></div>
+        <div class="mut" style="margin:2px 0 0 32px">${esc(d.note)}</div>
+        <div class="pri" style="margin-left:32px"><span class="mut">Приоритет:</span>${[1, 2, 3, 4].map(n => `<button data-act="pri" data-v="${n}" class="${d.pri === n ? "on" : ""}" aria-label="${PRI[n][1]}">${PRI[n][0]}</button>`).join("")}<span class="mut pl">${PRI[d.pri][1]}</span></div>
+        <div class="ed" style="margin-left:32px">
+          <div><span>Остаток</span><input type="number" inputmode="decimal" data-f="bal" value="${d.bal}"></div>
+          <div><span>${d.kind === "monthly" ? "% в месяц" : "% годовых"}</span><input type="number" inputmode="decimal" data-f="rate" value="${d.rate}"></div>
+          <div><span>Мин. в месяц</span><input type="number" inputmode="decimal" data-f="min" value="${d.min}"></div>
+        </div>
+        <div class="ed" style="margin-left:32px"><div><span>Проценты в месяц, лей (по факту: впишите, сколько реально платите)</span><input type="number" inputmode="decimal" data-f="int" value="${r2((d.ib != null ? d.ib : d.bal) * d.mr)}"></div></div>
+      </div>`).join("") + (Object.keys(S.ov).length ? `<button class="btn-line" style="margin-top:8px" data-act="reset">↺ Вернуть значения из приложения</button>` : "") + `</div>`;
+
+    // Параметры
+    h += `<div class="card"><h2>Сколько отдаю на долги</h2>
+      <div class="fld"><label>Всего в месяц, лей (вместе с минимальными)</label><input id="budget" type="number" inputmode="decimal" value="${budget}"></div>
+      <div class="chips">
+        ${[["Только минимум", mins]].concat(income ? [10, 20, 30].map(p => ["Минимум + " + p + "% дохода", Math.round(mins + income * p / 100)]) : []).map(c => `<button data-act="b" data-v="${c[1]}" class="${Math.round(budget) === Math.round(c[1]) ? "on" : ""}">${c[0]}</button>`).join("")}
+        <button data-act="add" data-v="100">+100</button><button data-act="add" data-v="500">+500</button>
+      </div>
+      ${income ? `<div class="mut" style="margin-top:6px">Средний доход ≈ ${fmt(income)} лей. Проценты дохода добавляются сверху к минимальным платежам (${fmt(mins)}).</div>` : `<div class="mut" style="margin-top:6px">Нет данных о доходе: кнопки с процентами скрыты.</div>`}
+      <div class="fld"><label>Разово в первый месяц (премия, продажа вещи), лей</label><input id="lump" type="number" inputmode="decimal" value="${S.lump || 0}"></div>
+      <div class="fld"><label>На какой срок построить график, месяцев</label><input id="target" type="number" inputmode="numeric" value="${H}"></div>
+      <div class="chips">${[6, 12, 24, 36, 60].map(n => `<button data-act="t" data-v="${n}" class="${H === n ? "on" : ""}">${n < 12 ? n + " мес." : n / 12 + " " + (n === 12 ? "год" : n < 60 ? "года" : "лет")}</button>`).join("")}</div>
+      <label class="mut" style="display:block;margin:12px 0 4px">Порядок погашения</label>
+      <div class="seg">
+        <button data-act="s" data-v="priority" class="${strategy === "priority" ? "on" : ""}">⭐ Мои приоритеты</button>
+        <button data-act="s" data-v="avalanche" class="${strategy === "avalanche" ? "on" : ""}">💸 Дорогие</button>
+        <button data-act="s" data-v="snowball" class="${strategy === "snowball" ? "on" : ""}">⛄ Мелкие</button>
+      </div>
+      <div class="mut">${strategy === "priority" ? "Лишние деньги идут сначала тому, у кого приоритет выше (🔥 → ⚠️ → 😐 → 😌). При равном приоритете — туда, где выше ставка. Приоритет выставляется в карточке каждого долга выше." : strategy === "avalanche" ? "«Лавина»: лишние деньги идут на долг с самой высокой ставкой. Меньше всего переплата." : "«Снежный ком»: лишние деньги идут на самый маленький долг. Быстрее закрываются отдельные долги, переплата чуть больше."} Минимальные платежи платятся всем долгам, а когда долг закрыт, его платёж переходит на следующий.</div></div>`;
+
+    // Бюджет по месяцам
+    h += `<div class="card"><h2>📆 Бюджет по месяцам (необязательно)</h2>
+      <div class="mut" style="margin-bottom:6px">Если в каком-то месяце можно отдать больше или меньше — впишите. Пустое поле = общий бюджет (${fmt(budget)}). Минимум по всем долгам: ${fmt(mins)}.</div>` +
+      Array.from({ length: Math.min(H, 36) }, (_, i) => { const ym = UI.date.shift(cur, i + 1), v = S.bm[ym]; return `<div class="row"><span>${monthName(i + 1)}</span><input type="number" inputmode="decimal" data-bm="${ym}" placeholder="${fmt(budget)}" value="${v == null ? "" : v}" style="width:110px;padding:8px 10px;border-radius:10px;border:1px solid var(--border);background:var(--subtle-bg);color:var(--text);font-size:16px;text-align:right"></div>`; }).join("") +
+      (hasBm ? `<button class="btn-line" style="margin-top:8px" data-act="bmreset">↺ Сбросить бюджеты по месяцам</button>` : "") + `</div>`;
+
+    // Результат
+    if (!active.length) {
+      h += `<div class="warn">Все долги отключены. Включите хотя бы один.</div>`;
+    } else if (plan.short) {
+      h += `<div class="bad">⚠ ${fmt(budget)} лей меньше суммы минимальных платежей (${fmt(mins)}). Расчёт ведётся с минимальными платежами.</div>`;
+    }
+    if (active.length) {
+
+      const atH = (plan.series.length > H ? plan.series[H] : (plan.never ? plan.series[plan.series.length - 1] : 0));
+      const cut = plan.series[0] ? Math.round((1 - atH / plan.series[0]) * 100) : 0;
+      const rowsH = plan.rows.slice(0, H), paidH = r2(rowsH.reduce((a, r) => a + r.paid, 0)), intH = r2(rowsH.reduce((a, r) => a + r.interest, 0));
+      const chartCard = `<div class="card"><h2>График на ${H} мес. ${hasBm ? "(бюджет по месяцам, иначе " + fmt(budget) + " лей)" : "при " + fmt(budget) + " лей в месяц"}${S.lump ? " + разово " + fmt(S.lump) : ""}</h2>
+        ${chart(plan, minRun, H)}
+        <div class="row" style="margin-top:8px"><span>${atH <= 0.005 ? "К концу срока долгов не останется" : "Останется через " + H + " мес."}</span><b class="${atH <= 0.005 ? "g" : "o"}">${atH <= 0.005 ? "0 лей ✓" : fmt(atH) + " лей (−" + cut + "%)"}</b></div>
+        <div class="row"><span>За этот срок выплатите</span><b>${fmt(paidH)} лей</b></div>
+        <div class="row"><span>Из них проценты</span><b>${fmt(intH)} лей</b></div>
+</div>`;
+
+      const dmap = {}; debts.forEach(d => { dmap[d.id] = d; });
+      const tabelText = [];
+      const tabel = `<div class="card"><h2>📅 Табель платежей на ${H} мес.</h2>
+        <div class="mut" style="margin-bottom:6px">Сколько и кому отдать в каждом месяце. Суммы пересчитываются при смене настроек выше.</div>` + rowsH.map(r => {
+        const lines = Object.keys(r.by).map(id => ({ d: dmap[id], v: r.by[id] })).filter(x => x.d && x.v > 0.005).sort((a, b) => (a.d.den || 99) - (b.d.den || 99) || b.v - a.v);
+        const closed = plan.order.filter(o => o.month === r.m).map(o => o.name);
+        tabelText.push(monthName(r.m) + " — всего " + fmt(r.paid) + "\n" + lines.map(x => "  " + x.d.name + (x.d.den ? " (до " + x.d.den + "-го)" : "") + ": " + fmt(x.v)).join("\n") + (closed.length ? "\n  ✓ закрыт: " + closed.join(", ") : "") + "\n  остаток: " + fmt(r.bal));
+        return `<div class="tm"><div class="tmh"><b>${r.m}. ${monthName(r.m)}</b><b>${fmt(r.paid)} лей</b></div>` +
+          lines.map(x => `<div class="tml"><span>${x.d.icon} ${esc(x.d.name)}${x.d.den ? ` <small>до ${x.d.den}-го</small>` : ""}</span><b>${fmt(x.v)}</b></div>`).join("") +
+          (closed.length ? `<div class="tml g"><span>✓ закрыт: ${esc(closed.join(", "))}</span></div>` : "") +
+          `<div class="tmf">остаток после платежей: ${fmt(r.bal)} лей</div></div>`;
+      }).join("") + `<button class="btn-line" style="margin-top:8px" data-act="copy">📋 Скопировать табель текстом</button></div>`;
+      window.__tabel = tabelText.join("\n\n");
+      if (plan.never) {
+        h += `<div class="card"><h2>Результат</h2><div class="big r">Долг не гасится</div><div class="mut">При таком бюджете платежи не покрывают проценты, и за 50 лет долг не закроется. Увеличьте сумму в месяц.</div></div>` + chartCard + tabel;
+      } else {
+        const saved = r2(minRun.totalInterest - plan.totalInterest), faster = minRun.never ? null : minRun.months - plan.months;
+        h += `<div class="card"><h2>Вы свободны от долгов</h2>
+          <div class="big g">${monthName(plan.months)}</div>
+          <div class="mut">через <b>${span(plan.months)}</b> · переплата процентами <b>${fmt(plan.totalInterest)}</b> лей · всего выплатите <b>${fmt(plan.totalPaid)}</b></div>
+        </div>` + chartCard + tabel;
+        h += `<div class="card"><h2>Сравнение с «только минимальными»</h2>
+          <div class="row"><span>Срок</span><b>${minRun.never ? "никогда" : span(minRun.months)} → ${span(plan.months)}</b></div>
+          <div class="row"><span>Переплата</span><b>${minRun.never ? "—" : fmt(minRun.totalInterest) + " → "}${fmt(plan.totalInterest)}</b></div>
+          ${saved > 0 && !minRun.never ? `<div class="row"><span>Экономия на процентах</span><b class="g">${fmt(saved)} лей</b></div>` : ""}
+          ${faster > 0 ? `<div class="row"><span>Быстрее на</span><b class="g">${span(faster)}</b></div>` : ""}
+          ${!plus.never && plus.months < plan.months ? `<div class="row"><span>Ещё +100 лей в месяц</span><b class="g">быстрее на ${plan.months - plus.months} мес., −${fmt(plan.totalInterest - plus.totalInterest)} лей процентов</b></div>` : ""}
+        </div>`;
+        h += `<div class="card"><h2>Порядок закрытия долгов</h2>` + plan.order.map((o, i) => `
+          <div class="ord"><div class="n">${i + 1}</div><div class="t">${PRI[(debts.find(x => x.id === o.id) || {}).pri || 3][0]} ${esc(o.name)}<div class="s">${fmt(o.start)} лей${o.interest ? " · проценты " + fmt(o.interest) : ""}</div></div><b>${monthName(o.month)}</b></div>`).join("") + `</div>`;
+      }
+
+      // Обратная задача: за сколько хочу — сколько нужно платить
+      const need = DebtSim.budgetFor(debts, H, strategy);
+      h += `<div class="card"><h2>Чтобы закрыть всё за ${H} мес.</h2>
+        <div>${need == null ? `<span class="mut">За такой срок не получится при любых разумных суммах.</span>` : `Нужно отдавать <b class="o" style="font-size:20px">${fmt(need)} лей</b> в месяц${income ? ` <span class="mut">(${Math.round(need / income * 100)}% среднего дохода)</span>` : ""}`}</div>
+        ${need != null ? `<button class="btn-line" style="margin-top:10px" data-act="b" data-v="${need}">Построить график на эту сумму</button>` : ""}</div>`;
+    }
+
+    app.innerHTML = h;
+  }
+
+  // События
+  document.addEventListener("click", e => {
+    const t = e.target.closest("[data-act]");
+    if (!t) return;
+    const act = t.dataset.act;
+    if (act === "b") S.budget = Math.max(0, +t.dataset.v || 0);
+    else if (act === "add") S.budget = Math.max(0, (S.budget == null ? curMins : S.budget) + (+t.dataset.v || 0));
+    else if (act === "copy") { Backup.copyText(window.__tabel || "").then(ok => { t.textContent = ok ? "✓ Скопировано" : "Не удалось скопировать"; setTimeout(() => { t.textContent = "📋 Скопировать табель текстом"; }, 1800); }); return; }
+    else if (act === "pri") { const row = t.closest(".dbt"); if (!row) return; S.pri[row.dataset.id] = +t.dataset.v || 3; if (+t.dataset.v !== 3) S.strategy = "priority"; }
+    else if (act === "t") S.target = Math.max(1, +t.dataset.v || 12);
+    else if (act === "s") S.strategy = t.dataset.v;
+    else if (act === "reset") { S.ov = {}; }
+    else if (act === "bmreset") { S.bm = {}; }
+    else return;
+    save(); render();
+  });
+  let curMins = 0, pressing = false, pending = false;
+  document.addEventListener("pointerdown", () => { pressing = true; }, true);
+  ["pointerup", "pointercancel"].forEach(ev => document.addEventListener(ev, () => setTimeout(() => { pressing = false; if (pending) { pending = false; render(); } }, 0), true));
+  const redraw = () => { if (pressing) pending = true; else render(); };
+  document.addEventListener("change", e => {
+    const t = e.target, row = t.closest(".dbt");
+    if (row && t.dataset.act === "on") { const id = row.dataset.id; if (t.checked) delete S.off[id]; else S.off[id] = 1; }
+    else if (row && t.dataset.f === "int") {
+      const id = row.dataset.id, d = loadDebts().find(x => x.id === id), v = Math.max(0, UI.num(t.value));
+      const base = d ? (d.ib != null ? d.ib : d.bal) : 0;
+      if (d && base > 0) (S.ov[id] = S.ov[id] || {}).rate = Math.round(v / base * (d.kind === "monthly" ? 100 : 1200) * 10000) / 10000;
+    }
+    else if (row && t.dataset.f) {
+      const id = row.dataset.id, v = Math.max(0, UI.num(t.value));
+      (S.ov[id] = S.ov[id] || {})[t.dataset.f] = v;
+    }
+    else if (t.dataset.bm) { const v = t.value === "" ? null : Math.max(0, UI.num(t.value)); if (v == null) delete S.bm[t.dataset.bm]; else S.bm[t.dataset.bm] = v; }
+    else if (t.id === "budget") S.budget = Math.max(0, UI.num(t.value));
+    else if (t.id === "lump") S.lump = Math.max(0, UI.num(t.value));
+    else if (t.id === "target") S.target = Math.min(600, Math.max(1, Math.round(UI.num(t.value)) || 12));
+    else return;
+    save(); redraw();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

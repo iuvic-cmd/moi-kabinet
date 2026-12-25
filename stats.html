@@ -1,0 +1,806 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>📈 Отчёты</title>
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/components.css">
+  <style>
+    .container { max-width: 480px; margin: 0 auto; padding: 16px; padding-top: 16px; padding-bottom: 90px; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .header h1 { font-size: 24px; }
+
+    .card { background: var(--panel); border-radius: 16px; padding: 16px; margin-bottom: 16px; border: 1px solid var(--border); }
+    .card h3 { font-size: 14px; margin-bottom: 12px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; }
+    .card h4 { font-size: 13px; font-weight: 600; margin: 20px 0 10px; }
+    .card h4:first-of-type { margin-top: 0; }
+
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat-item { background: var(--bg); padding: 12px; border-radius: 12px; text-align: center; min-width: 0; }
+    .stat-label { font-size: 11px; color: var(--text-dim); margin-bottom: 4px; display: block; }
+    .stat-val { font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+    .stat-item.wide { grid-column: 1 / -1; }
+    .stat-item.wide .stat-val { font-size: 22px; }
+
+    .stat-item.green { background: #e8f5e9; color: #2e7d32; }
+    .stat-item.red { background: #ffebee; color: #c62828; }
+    .stat-item.blue { background: #e3f2fd; color: #1565c0; }
+    .stat-item.orange { background: #fff3e0; color: #e65100; }
+    .stat-item.green .stat-label, .stat-item.red .stat-label, .stat-item.blue .stat-label, .stat-item.orange .stat-label { color: inherit; opacity: .75; }
+    :root[data-theme="dark"] .stat-item.green { background: #1a2a1a; color: #66bb6a; }
+    :root[data-theme="dark"] .stat-item.red { background: #2a1414; color: #ef9a9a; }
+    :root[data-theme="dark"] .stat-item.blue { background: #1a2a3a; color: #90caf9; }
+    :root[data-theme="dark"] .stat-item.orange { background: #2a1a0a; color: #ffa726; }
+
+    .list-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+    .list-row:last-child { border-bottom: none; }
+    .list-row.muted { color: var(--text-dim); }
+    .neg { color: var(--red, #c62828); }
+    .pos { color: var(--green, #2e7d32); }
+    .total-row { font-size: 16px; border-top: 2px solid var(--border); margin-top: 4px; }
+    .total-row b { color: var(--red, #c62828); }
+    .note { font-size: 12px; color: var(--text-dim); margin-top: 10px; line-height: 1.4; }
+
+    /* Календарь */
+    .calendar-section { background: var(--panel); border-radius: 16px; padding: 16px 12px 12px; margin-bottom: 16px; border: 1px solid var(--border); }
+    .calendar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding: 0 4px; }
+    .calendar-header h2 { font-size: 17px; font-weight: 600; margin: 0; }
+    .nav-btn { background: none; border: none; font-size: 20px; color: var(--accent); cursor: pointer; padding: 8px 12px; border-radius: 8px; width: auto; }
+    .calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+    .day-name { padding: 6px 0; text-align: center; font-size: 11px; font-weight: 600; color: var(--text-dim); margin: 0; }
+    .day { background: var(--subtle-bg); padding: 4px 2px; text-align: center; border-radius: 10px; cursor: pointer; min-height: 56px; display: flex; flex-direction: column; justify-content: space-between; font-size: 12px; border: 2px solid transparent; min-width: 0; color: var(--text); transition: transform .1s; }
+    .day:active { transform: scale(0.95); }
+    .day.selected, .day.today { border-color: var(--accent) !important; box-shadow: 0 0 0 2px var(--accent); }
+    .day-number { font-weight: 600; font-size: 14px; line-height: 1.3; }
+    .day-label { font-size: 8px; font-weight: 600; opacity: .85; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .orders-info { font-size: 9px; opacity: .8; line-height: 1.2; }
+    .total-info { font-size: 10px; font-weight: 600; color: var(--accent); }
+    .day.empty { background: transparent; border: none; cursor: default; min-height: 30px; }
+    .day.work { background: #e8f5e9; border-color: #43a047; color: #2e7d32; }
+    .day.short { background: #fff3e0; border-color: #fb8c00; color: #e65100; }
+    .day.replace { background: #f3e5f5; border-color: #8e24aa; color: #7b1fa2; }
+    .day.short_replace { background: #fff8e1; border-color: #f9a825; color: #f57f17; border-style: dashed; }
+    .day.help { background: #e3f2fd; border-color: #1e88e5; color: #1565c0; }
+    .day.weekend { background: #f5f5f5; border-color: #bdbdbd; color: #616161; }
+    :root[data-theme="dark"] .day.work { background: #1a2a1a; border-color: #2e7d32; color: #66bb6a; }
+    :root[data-theme="dark"] .day.short { background: #2a1a0a; border-color: #e65100; color: #ffa726; }
+    :root[data-theme="dark"] .day.replace { background: #2a1a2a; border-color: #7b1fa2; color: #ab47bc; }
+    :root[data-theme="dark"] .day.short_replace { background: #2a2a0a; border-color: #f9a825; color: #ffca28; }
+    :root[data-theme="dark"] .day.help { background: #1a2a3a; border-color: #1565c0; color: #42a5f5; }
+    :root[data-theme="dark"] .day.weekend { background: #1c1c1e; border-color: #3a3a3c; color: #8e8e93; }
+
+    /* Графики */
+    .chart-container { position: relative; height: 160px; display: flex; align-items: flex-end; gap: 4px; padding-top: 20px; overflow-x: auto; }
+    .chart-bar-wrap { flex: 1; min-width: 20px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+    .chart-bar { width: 100%; background: var(--accent); border-radius: 4px 4px 0 0; transition: height 0.3s; min-height: 2px; }
+    .chart-val { font-size: 9px; color: var(--text-dim); margin-bottom: 2px; white-space: nowrap; }
+    .chart-label { font-size: 10px; color: var(--text-dim); margin-top: 4px; text-align: center; }
+    .chart-empty { color: var(--text-dim); text-align: center; padding: 20px; width: 100%; font-size: 14px; }
+    .pie-legend { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-top: 10px; font-size: 12px; }
+    .pie-legend span { display: flex; align-items: center; gap: 4px; }
+    .pie-legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .pie { width: 150px; height: 150px; border-radius: 50%; margin: 0 auto; }
+
+    /* Переключатель Месяц / Год */
+    .seg { display: flex; background: var(--border); border-radius: 12px; padding: 3px; margin-bottom: 16px; }
+    .seg button { flex: 1; border: none; background: none; padding: 10px; border-radius: 10px; font-size: 15px; font-weight: 600; color: var(--text-dim); cursor: pointer; }
+    .seg button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+    .empty-note { background: var(--warn-bg); border-radius: 12px; padding: 12px; font-size: 13px; margin-bottom: 16px; line-height: 1.4; }
+
+    /* Таблицы по месяцам */
+    .tbl-wrap { overflow-x: auto; margin: 0 -4px; }
+    .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .tbl th { font-size: 11px; color: var(--text-dim); font-weight: 600; text-align: right; padding: 6px 4px; white-space: nowrap; }
+    .tbl td { padding: 9px 4px; border-top: 1px solid var(--border); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .tbl th:first-child, .tbl td:first-child { text-align: left; position: sticky; left: 0; background: var(--panel); }
+    .tbl tr.go { cursor: pointer; }
+    .tbl tr.go:active td { background: var(--subtle-bg); }
+    .tbl tr.zero td { color: var(--text-dim); }
+    .tbl tr.sum td { border-top: 2px solid var(--border); font-weight: 700; }
+    .delta { font-size: 12px; font-weight: 600; }
+    .share-bar { height: 5px; border-radius: 3px; background: var(--border); margin: 2px 0 8px; overflow: hidden; }
+    .share-bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+    .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .tools button { border: none; border-radius: 12px; padding: 12px 6px; font-size: 14px; font-weight: 600; background: var(--accent); color: #fff; cursor: pointer; }
+    .tools button.alt { background: var(--border); color: var(--text); }
+    .tools button:active { transform: scale(.97); }
+    [hidden] { display: none !important; }
+    @media print {
+      .tabbar, .no-print, .nav-btn { display: none !important; }
+      body { background: #fff !important; color: #000 !important; padding-top: 0; }
+      .container { max-width: none; padding: 0; }
+      .card, .calendar-section { break-inside: avoid; border: 1px solid #ccc; }
+      #dayStatsContainer { display: none !important; }
+    }
+    .btn-close { width: 100%; padding: 12px; border-radius: 12px; background: var(--border); color: var(--text); border: none; font-weight: 600; margin-top: 10px; cursor: pointer; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>📈 Отчёты</h1>
+  </div>
+  <div class="seg no-print" role="tablist">
+    <button id="segMonth" class="on" onclick="setView('month')">Месяц</button>
+    <button id="segYear" onclick="setView('year')">Год</button>
+  </div>
+
+<div id="viewMonth">
+  <div class="empty-note" id="mEmpty" hidden></div>
+
+  <!-- Календарь -->
+  <div class="calendar-section">
+    <div class="calendar-header">
+      <button class="nav-btn" onclick="changeMonth(-1)" aria-label="Предыдущий месяц">◀</button>
+      <h2 id="currentMonth">—</h2>
+      <button class="nav-btn" onclick="changeMonth(1)" aria-label="Следующий месяц">▶</button>
+    </div>
+    <div id="calendar" class="calendar"></div>
+  </div>
+
+  <!-- Статистика за день -->
+  <div id="dayStatsContainer" style="display: none;">
+    <div class="card" style="border: 2px solid var(--accent);">
+      <h3 id="dayStatsTitle" style="color: var(--accent);">Статистика за день</h3>
+      <div class="stat-grid" style="margin-bottom: 12px;">
+        <div class="stat-item green"><span class="stat-label">💼 Заработано</span><span class="stat-val" id="daySalary">0</span></div>
+        <div class="stat-item green"><span class="stat-label">💵 Чаевые и др. доходы</span><span class="stat-val" id="dayIncome">0</span></div>
+        <div class="stat-item red wide"><span class="stat-label">💸 Потрачено</span><span class="stat-val" id="dayExpenses">0</span></div>
+        <div class="stat-item blue wide"><span class="stat-label">Чистый доход</span><span class="stat-val" id="dayNet">0</span></div>
+      </div>
+      <div class="stat-grid">
+        <div class="stat-item"><span class="stat-label">🌙 Ночной</span><span class="stat-val" id="dayNight">0</span></div>
+        <div class="stat-item"><span class="stat-label">📦 Единый</span><span class="stat-val" id="dayAp">0</span></div>
+      </div>
+      <div style="margin-top: 12px;" id="dayOpsList"></div>
+      <button class="btn-close" onclick="closeDayStats()">Закрыть</button>
+    </div>
+  </div>
+
+  <!-- Итоги месяца -->
+  <div class="card">
+    <h3>💰 Итоги за месяц</h3>
+    <div class="stat-grid">
+      <div class="stat-item green"><span class="stat-label">💼 Заработано</span><span class="stat-val" id="statSalary">0</span></div>
+      <div class="stat-item green"><span class="stat-label">💵 Чаевые и др. доходы</span><span class="stat-val" id="statIncome">0</span></div>
+      <div class="stat-item red wide"><span class="stat-label">💸 Потрачено</span><span class="stat-val" id="statExpenses">0</span></div>
+      <div class="stat-item blue wide"><span class="stat-label">Чистый доход</span><span class="stat-val" id="statNet">0</span></div>
+      <div class="stat-item blue wide"><span class="stat-label">Чистый после налога</span><span class="stat-val" id="statNetTax">0</span></div>
+      <div class="stat-item"><span class="stat-label">💵 Зарплата получена</span><span class="stat-val" id="statSalRecv">0</span></div>
+      <div class="stat-item orange"><span class="stat-label">⏳ К получению</span><span class="stat-val" id="statSalDue">0</span></div>
+      <div class="stat-item red wide"><span class="stat-label">🧾 Налог удержан с зарплаты</span><span class="stat-val" id="statSalTax">0</span></div>
+    </div>
+    <div class="note" id="statNote"></div>
+  </div>
+
+  <!-- Зарплата по периодам -->
+  <div class="card">
+    <h3>💼 Зарплата по периодам</h3>
+    <div id="mPeriods"></div>
+    <div class="note">Выплата идёт за прошлый месяц. Налог — разница между начисленным и полученным, когда период закрыт.</div>
+  </div>
+
+  <!-- Сравнение с прошлым месяцем -->
+  <div class="card">
+    <h3 id="mCmpTitle">↔ К прошлому месяцу</h3>
+    <div id="mCmp"></div>
+  </div>
+
+  <div class="card">
+    <h3>🗓 Заказы по дням и типам</h3>
+    <div style="overflow-x:auto" id="dayTable"></div>
+  </div>
+
+  <!-- Заказы и эффективность -->
+  <div class="card">
+    <h3>📦 Заказы и эффективность</h3>
+    <div class="stat-grid">
+      <div class="stat-item"><span class="stat-label">Всего заказов</span><span class="stat-val" id="statOrders">0</span></div>
+      <div class="stat-item"><span class="stat-label">Рабочих дней</span><span class="stat-val" id="statWorkDays">0</span></div>
+      <div class="stat-item"><span class="stat-label">Ср. доход в день</span><span class="stat-val" id="statAvgDay">0</span></div>
+      <div class="stat-item"><span class="stat-label">Доход за заказ</span><span class="stat-val" id="statAvgOrder">0</span></div>
+    </div>
+  </div>
+
+  <!-- Экономика заказа -->
+  <div class="card">
+    <h3>📊 Экономика заказа <span style="text-transform:none;letter-spacing:0">(топливо и скутер)</span></h3>
+    <div class="stat-grid">
+      <div class="stat-item green"><span class="stat-label">📊 КПД</span><span class="stat-val" id="ecoKpd">0%</span></div>
+      <div class="stat-item blue"><span class="stat-label">💰 Прибыль</span><span class="stat-val" id="ecoProfit">0</span></div>
+      <div class="stat-item"><span class="stat-label">📦 Доход на заказ</span><span class="stat-val" id="ecoIncPerOrder">0</span></div>
+      <div class="stat-item orange"><span class="stat-label">⛽ Топливо на заказ</span><span class="stat-val" id="ecoFuelPerOrder">0</span></div>
+      <div class="stat-item red"><span class="stat-label">💰 Расход на заказ</span><span class="stat-val" id="ecoExpPerOrder">0</span></div>
+      <div class="stat-item blue"><span class="stat-label">💎 Чистый на заказ</span><span class="stat-val" id="ecoNetPerOrder">0</span></div>
+      <div class="stat-item"><span class="stat-label">📅 Доход в день</span><span class="stat-val" id="ecoIncPerDay">0</span></div>
+      <div class="stat-item"><span class="stat-label">📅 Чистый в день</span><span class="stat-val" id="ecoNetPerDay">0</span></div>
+    </div>
+    <div class="list-row" style="margin-top:10px"><span>Состав заказов</span><span id="ecoMix" style="font-weight:600">—</span></div>
+    <div class="list-row"><span>Рекомендации</span><span id="ecoTips" style="font-size:12px;color:var(--text-dim);text-align:right">—</span></div>
+  </div>
+
+  <!-- Скутер -->
+  <div class="card">
+    <h3>🛵 Скутер за месяц</h3>
+    <div class="stat-grid">
+      <div class="stat-item"><span class="stat-label">⛽ Топливо (лей)</span><span class="stat-val" id="statFuelCost">0</span></div>
+      <div class="stat-item"><span class="stat-label">🧼 Мойка (лей)</span><span class="stat-val" id="statWashCost">0</span></div>
+        <div class="stat-item"><span class="stat-label">🅿️ Парковка (лей)</span><span class="stat-val" id="statParkCost">0</span></div>
+      <div class="stat-item"><span class="stat-label">🔧 ТО и расходники (лей)</span><span class="stat-val" id="statServiceCost">0</span></div>
+        <div class="stat-item"><span class="stat-label">💸 Скутер на 1 заказ (лей)</span><span class="stat-val" id="statPerOrder">—</span></div>
+      <div class="stat-item blue"><span class="stat-label">🛵 Всего на скутер (лей)</span><span class="stat-val" id="statScooterTotal">0</span></div>
+      <div class="stat-item"><span class="stat-label">⛽ Цена литра (ср.)</span><span class="stat-val" id="statPrice">0</span></div>
+      <div class="stat-item"><span class="stat-label" id="statKmLabel">🛵 Пробег</span><span class="stat-val" id="statKm">0</span></div>
+      <div class="stat-item"><span class="stat-label">⛽ Расход</span><span class="stat-val" id="statCons">0</span></div>
+      <div class="stat-item"><span class="stat-label">💰 Стоимость 1 км</span><span class="stat-val" id="statCostKm">0</span></div>
+    </div>
+  </div>
+
+  <!-- Графики -->
+  <div class="card">
+    <h3>📊 Графики</h3>
+    <h4>Доход по месяцам</h4>
+    <div class="chart-container" id="chartMonths"></div>
+
+    <h4>🌙 vs 📦 (по дням)</h4>
+    <div class="chart-container" id="chartNightAp"></div>
+    <div class="pie-legend">
+      <span><i style="background:#007aff"></i> 🌙 Ночной</span>
+      <span><i style="background:#ff9500"></i> 📦 Единый</span>
+    </div>
+
+    <h4>Типы дней</h4>
+    <div id="pieTypes"></div>
+
+    <h4>🏆 Топ-5 дней</h4>
+    <div id="topDaysList"></div>
+  </div>
+
+  <!-- Прогноз -->
+  <div class="card">
+    <h3>🔮 Прогноз на месяц</h3>
+    <div class="stat-grid">
+      <div class="stat-item"><span class="stat-label">💼 Зарплата сейчас</span><span class="stat-val" id="forecastSalary">0</span></div>
+      <div class="stat-item"><span class="stat-label">📅 Дней</span><span class="stat-val" id="forecastDays">0/0</span></div>
+      <div class="stat-item blue"><span class="stat-label">📈 По типам дней</span><span class="stat-val" id="forecastByType">0</span></div>
+      <div class="stat-item blue"><span class="stat-label">📊 По среднему</span><span class="stat-val" id="forecastByAvg">0</span></div>
+    </div>
+  </div>
+
+  <!-- Категории расходов -->
+  <div class="card">
+    <h3>🗂 Расходы по категориям</h3>
+    <div id="categoryList"></div>
+  </div>
+
+  <div class="card">
+    <h3>💵 Прочие доходы по категориям</h3>
+    <div id="mIncList"></div>
+  </div>
+
+  <div class="card no-print">
+    <h3>📤 Отчёт за месяц</h3>
+    <div class="tools">
+      <button onclick="doCopy()">📋 Копировать</button>
+      <button onclick="doShare()">📤 Поделиться</button>
+      <button class="alt" onclick="doCsv()">⬇ CSV (Excel)</button>
+      <button class="alt" onclick="doPrint()">🖨 Печать / PDF</button>
+    </div>
+  </div>
+</div>
+
+<div id="viewYear" hidden>
+  <div class="calendar-section">
+    <div class="calendar-header" style="margin-bottom:0">
+      <button class="nav-btn" onclick="changeYear(-1)" aria-label="Предыдущий год">◀</button>
+      <h2 id="yTitle">—</h2>
+      <button class="nav-btn" onclick="changeYear(1)" aria-label="Следующий год">▶</button>
+    </div>
+  </div>
+  <div class="empty-note" id="yEmpty" hidden>За этот год нет данных: ни смен, ни операций.</div>
+
+  <div class="card">
+    <h3>💰 Итоги года</h3>
+    <div class="stat-grid">
+      <div class="stat-item green"><span class="stat-label">💼 Заработано</span><span class="stat-val" id="ySalary">0</span></div>
+      <div class="stat-item green"><span class="stat-label">💵 Прочие доходы</span><span class="stat-val" id="yIncome">0</span></div>
+      <div class="stat-item red wide"><span class="stat-label">💸 Потрачено</span><span class="stat-val" id="yExpenses">0</span></div>
+      <div class="stat-item blue wide"><span class="stat-label">Чистый доход</span><span class="stat-val" id="yNet">0</span></div>
+      <div class="stat-item blue wide"><span class="stat-label">Чистый после налога</span><span class="stat-val" id="yNetTax">0</span></div>
+      <div class="stat-item"><span class="stat-label">💵 Зарплата получена</span><span class="stat-val" id="yRecv">0</span></div>
+      <div class="stat-item orange"><span class="stat-label">⏳ К получению</span><span class="stat-val" id="yDue">0</span></div>
+      <div class="stat-item red wide"><span class="stat-label">🧾 Налог удержан с зарплаты</span><span class="stat-val" id="yTax">0</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>📦 Работа и эффективность</h3>
+    <div class="stat-grid">
+      <div class="stat-item"><span class="stat-label">Заказов</span><span class="stat-val" id="yOrders">0</span></div>
+      <div class="stat-item"><span class="stat-label">Рабочих дней</span><span class="stat-val" id="yWorkDays">0</span></div>
+      <div class="stat-item"><span class="stat-label">Среднее в месяц</span><span class="stat-val" id="yAvgMonth">0</span></div>
+      <div class="stat-item"><span class="stat-label">Чистый в месяц</span><span class="stat-val" id="yAvgNet">0</span></div>
+      <div class="stat-item"><span class="stat-label">Доход в день</span><span class="stat-val" id="yAvgDay">0</span></div>
+      <div class="stat-item"><span class="stat-label">Доход за заказ</span><span class="stat-val" id="yAvgOrder">0</span></div>
+      <div class="stat-item green"><span class="stat-label">🏆 Лучший месяц</span><span class="stat-val" id="yBest">—</span></div>
+      <div class="stat-item orange"><span class="stat-label">📉 Слабый месяц</span><span class="stat-val" id="yWorst">—</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>📊 По месяцам</h3>
+    <h4>Заработано</h4>
+    <div class="chart-container" id="yChartSal"></div>
+    <h4>Доходы и расходы</h4>
+    <div class="chart-container" id="yChartIE"></div>
+    <div class="pie-legend">
+      <span><i style="background:#34c759"></i> Доходы (зарплата + прочие)</span>
+      <span><i style="background:#ff3b30"></i> Расходы</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>🗓 Таблица по месяцам</h3>
+    <div class="tbl-wrap"><table class="tbl" id="yTable"></table></div>
+    <div class="note">Нажмите на месяц, чтобы открыть его отчёт.</div>
+  </div>
+
+  <div class="card">
+    <h3>💼 Зарплата и налог</h3>
+    <div class="tbl-wrap"><table class="tbl" id="yTaxTable"></table></div>
+  </div>
+
+  <div class="card">
+    <h3>🛵 Скутер за год</h3>
+    <div class="stat-grid">
+      <div class="stat-item"><span class="stat-label">⛽ Топливо (лей)</span><span class="stat-val" id="yFuel">0</span></div>
+      <div class="stat-item"><span class="stat-label">🧼 Мойка (лей)</span><span class="stat-val" id="yWash">0</span></div>
+        <div class="stat-item"><span class="stat-label">🅿️ Парковка (лей)</span><span class="stat-val" id="yPark">0</span></div>
+      <div class="stat-item"><span class="stat-label">🔧 ТО и расходники (лей)</span><span class="stat-val" id="yServ">0</span></div>
+        <div class="stat-item"><span class="stat-label">💸 Скутер на 1 заказ (лей)</span><span class="stat-val" id="yPerOrder">—</span></div>
+      <div class="stat-item blue"><span class="stat-label">🛵 Всего на скутер</span><span class="stat-val" id="yScoot">0</span></div>
+      <div class="stat-item"><span class="stat-label">🛵 Пробег, км</span><span class="stat-val" id="yKm">0</span></div>
+      <div class="stat-item"><span class="stat-label">💰 Стоимость 1 км</span><span class="stat-val" id="yCostKm">—</span></div>
+      <div class="stat-item green"><span class="stat-label">📊 КПД</span><span class="stat-val" id="yKpd">0%</span></div>
+      <div class="stat-item blue"><span class="stat-label">💰 Прибыль</span><span class="stat-val" id="yProfit">0</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>🗂 Расходы по категориям</h3>
+    <div id="yCats"></div>
+  </div>
+
+  <div class="card">
+    <h3>💵 Прочие доходы по категориям</h3>
+    <div id="yInc"></div>
+  </div>
+
+  <div class="card">
+    <h3>📅 Дни</h3>
+    <h4>Типы дней</h4>
+    <div id="yTypes"></div>
+    <h4>🏆 Топ-5 дней года</h4>
+    <div id="yTop"></div>
+  </div>
+
+  <div class="card">
+    <h3 id="yCmpTitle">↔ К прошлому году</h3>
+    <div id="yCmp"></div>
+  </div>
+
+  <div class="card no-print">
+    <h3>📤 Отчёт за год</h3>
+    <div class="tools">
+      <button onclick="doCopy()">📋 Копировать</button>
+      <button onclick="doShare()">📤 Поделиться</button>
+      <button class="alt" onclick="doCsv()">⬇ CSV (Excel)</button>
+      <button class="alt" onclick="doPrint()">🖨 Печать / PDF</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<nav class="tabbar"><div class="in">
+  <a href="app.html#home"><span>🏠</span>Главная</a>
+  <a href="fin.html"><span>💼</span>Финансы</a>
+  <a href="app.html#calendar"><span>📅</span>Календарь</a>
+  <a href="app.html#goals"><span>🎯</span>Цели</a>
+  <a href="app.html#more" class="active"><span>☰</span>Ещё</a>
+</div></nav>
+
+<script src="js/lib/storage.js"></script>
+<script src="js/lib/ui.js"></script>
+<script src="js/lib/notify.js"></script>
+<script src="js/lib/theme.js"></script>
+<script src="js/lib/pin.js"></script>
+<script src="js/lib/backup.js"></script>
+<script src="js/domain/state.js"></script>
+<script src="js/domain/migrate.js"></script>
+<script>Schema.run();</script>
+<script src="js/domain/selectors.js"></script>
+<script src="js/domain/tariff.js"></script>
+<script src="js/domain/report.js"></script>
+<script>
+  Theme.init();
+  let currentDate = new Date();
+  let selectedDate = null;
+
+  const MONTHS = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
+  const MONTHS_SHORT = ["Янв", "Фев", "Мар", "Апр", "Май", "Июн", "Июл", "Авг", "Сен", "Окт", "Ноя", "Дек"];
+  const DAY_LABELS = { work: "Рабочий", help: "Подмога", short: "Короткий", replace: "Замена", short_replace: "Кор.замена", weekend: "Выходной" };
+
+  const getDayLabel = t => DAY_LABELS[t] || "";
+  const num = v => Number(v) || 0;
+  const fmt = v => UI.fmt(v);
+  const esc = s => UI.esc(String(s ?? ""));
+  const $ = id => document.getElementById(id);
+  const setText = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+  const pad = n => String(n).padStart(2, "0");
+  const fmtDate = ds => UI.date.ru(ds);
+  const isExpense = Calc.isExpense;
+  // Прочие доходы (чаевые и т.д.). «Зарплата» исключена — она уже учтена по дням.
+  const isIncome = Calc.isIncome;
+  const catHas = (o, word) => String(o.cat || "").includes(word);
+
+  const getOps = () => Calc.ops();
+
+  function changeMonth(dir) {
+    currentDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + dir, 1);
+    selectedDate = null;
+    $("dayStatsContainer").style.display = "none";
+    render();
+  }
+
+  function closeDayStats() {
+    $("dayStatsContainer").style.display = "none";
+    selectedDate = null;
+    render();
+  }
+
+  function selectDay(ds) {
+    selectedDate = ds;
+    const rec = State.getDays()[ds] || { type: "weekend", night: 0, ap: 0, total: 0 };
+    const dayOps = getOps().filter(o => o.date === ds);
+    const ops = dayOps.filter(isExpense);
+    const incOps = dayOps.filter(isIncome);
+    const expenses = ops.reduce((s, o) => s + Math.abs(num(o.amount)), 0);
+    const income = incOps.reduce((s, o) => s + Math.abs(num(o.amount)), 0);
+    const salary = num(rec.total);
+    const net = salary + income - expenses;
+
+    setText("dayStatsTitle", `Статистика за ${fmtDate(ds)} (${getDayLabel(rec.type)})`);
+    setText("daySalary", fmt(salary));
+    setText("dayIncome", fmt(income));
+    setText("dayExpenses", fmt(expenses));
+    setText("dayNet", fmt(net));
+    setText("dayNight", num(rec.night));
+    setText("dayAp", num(rec.ap));
+
+    const rows = (list, cls, sign) => list.map(o =>
+      `<div class="list-row"><span>${esc(o.cat)}</span><b class="${cls}">${sign}${fmt(Math.abs(num(o.amount)))} лей</b></div>`).join("");
+    const totalRow = (title, cls, sign, sum) =>
+      `<div class="list-row" style="font-weight:700;border-top:2px solid var(--border)"><span>${title}</span><b class="${cls}">${sign}${fmt(sum)} лей</b></div>`;
+    $("dayOpsList").innerHTML =
+      (incOps.length ? `<b>Доходы дня:</b>` + rows(incOps, "pos", "+") + totalRow("Итого доходы", "pos", "+", income) : "") +
+      (ops.length ? `<b style="display:block;margin-top:8px">Траты дня:</b>` + rows(ops, "neg", "−") + totalRow("Итого расходы", "neg", "−", expenses) : "") +
+      (!incOps.length && !ops.length ? `<div class="list-row muted">Нет доходов и трат</div>` : "");
+
+    $("dayStatsContainer").style.display = "block";
+    render();
+    $("dayStatsContainer").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  function drawBarChart(id, labels, values, color = "var(--accent)") {
+    const el = $(id);
+    if (!el) return;
+    if (!values.length) { el.innerHTML = `<div class="chart-empty">Нет данных</div>`; return; }
+    const max = Math.max(1, ...values);
+    el.innerHTML = labels.map((l, i) => {
+      const h = (values[i] / max) * 100;
+      return `<div class="chart-bar-wrap"><div class="chart-val">${fmt(values[i])}</div><div class="chart-bar" style="height:${h}%; background:${color}"></div><div class="chart-label">${esc(l)}</div></div>`;
+    }).join("");
+  }
+
+  function drawGroupedChart(id, labels, s1, s2, c1 = "#007aff", c2 = "#ff9500") {
+    const el = $(id);
+    if (!el) return;
+    if (!labels.length) { el.innerHTML = `<div class="chart-empty">Нет данных</div>`; return; }
+    const max = Math.max(1, ...s1, ...s2);
+    el.innerHTML = labels.map((l, i) => {
+      const h1 = (s1[i] / max) * 100, h2 = (s2[i] / max) * 100;
+      return `<div class="chart-bar-wrap">
+        <div style="display:flex; gap:2px; width:100%; height:100%; align-items:flex-end">
+          <div class="chart-bar" style="height:${h1}%; background:${c1}"></div>
+          <div class="chart-bar" style="height:${h2}%; background:${c2}"></div>
+        </div>
+        <div class="chart-label">${esc(l)}</div>
+      </div>`;
+    }).join("");
+  }
+
+  function drawPie(id, data) {
+    const el = $(id);
+    if (!el) return;
+    data = data.filter(d => d.value > 0);
+    const total = data.reduce((s, d) => s + d.value, 0);
+    if (total === 0) { el.innerHTML = `<div class="chart-empty">Нет данных</div>`; return; }
+
+    let conic = [], angle = 0;
+    data.forEach(d => {
+      const deg = (d.value / total) * 360;
+      conic.push(`${d.color} ${angle}deg ${angle + deg}deg`);
+      angle += deg;
+    });
+
+    el.innerHTML = `
+      <div class="pie" style="background:conic-gradient(${conic.join(",")})"></div>
+      <div class="pie-legend">
+        ${data.map(d => `<span><i style="background:${d.color}"></i> ${esc(d.label)}: ${d.value}</span>`).join("")}
+      </div>`;
+  }
+
+  function render() {
+    const y = currentDate.getFullYear(), m = currentDate.getMonth();
+    const prefix = `${y}-${pad(m + 1)}`;
+    const days = State.getDays();
+    const allOps = getOps();
+    const today = UI.date.local();
+
+    // === 1. Календарь ===
+    const first = (new Date(y, m, 1).getDay() + 6) % 7;
+    const last = new Date(y, m + 1, 0).getDate();
+    setText("currentMonth", `${MONTHS[m]} ${y}`);
+
+    let html = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map(n => `<div class="day-name">${n}</div>`).join("")
+      + '<div class="day empty"></div>'.repeat(first);
+    for (let d = 1; d <= last; d++) {
+      const ds = `${prefix}-${pad(d)}`;
+      const rec = days[ds];
+      const dow = new Date(y, m, d).getDay();
+      let cls = "day", label = "", info = "";
+      if (ds === today) cls += " today";
+      if (ds === selectedDate) cls += " selected";
+
+      if (rec) {
+        cls += " " + (rec.type || "work");
+        label = getDayLabel(rec.type);
+        const parts = [];
+        if (num(rec.night) > 0) parts.push("🌙" + num(rec.night));
+        if (num(rec.ap) > 0) parts.push("📦" + num(rec.ap));
+        info = `<div class="orders-info">${parts.join(" ") || "—"}</div>` + (num(rec.total) > 0 ? `<div class="total-info">${fmt(num(rec.total))}</div>` : "");
+      } else if (dow === 0 || dow === 6) {
+        cls += " weekend"; label = "Выходной";
+      }
+      html += `<div class="${cls}" data-date="${ds}"><div class="day-number">${d}</div>${label ? `<div class="day-label">${label}</div>` : ""}${info}</div>`;
+    }
+    $("calendar").innerHTML = html;
+    document.querySelectorAll(".day:not(.empty)").forEach(el => {
+      el.addEventListener("click", () => selectDay(el.dataset.date));
+    });
+
+    // === 2. Итоги месяца (все цифры — из общего слоя Calc) ===
+    const M = Calc.month(prefix);
+    const { salary, totalOrders, workDays, nightSum, apSum, expenses, income, net, fuelCost, maintCost, washCost, parkCost, serviceCost, fuels } = M;
+    const monthKeys = M.dayKeys, monthExp = M.expenseOps;
+
+    setText("statSalary", fmt(salary));
+    setText("statIncome", fmt(income));
+    setText("statExpenses", fmt(expenses));
+    setText("statNet", fmt(net));
+    setText("statSalRecv", fmt(M.salaryReceived));
+    setText("statSalDue", fmt(M.salaryDue));
+    setText("statSalTax", fmt(M.salaryTax));
+    setText("statNetTax", fmt(M.netAfterTax));
+    const jn = Report.journalNote(prefix, State.getOps());
+    const note = jn.kind === "before" ? `ℹ Журнал операций начинается с ${fmtDate(jn.firstEver)} — расходов и доходов за этот месяц нет.`
+      : jn.kind === "partial" ? `ℹ Расходы и доходы учтены с ${fmtDate(jn.firstEver)} — раньше записей нет, итоги неполные.` : "";
+    setText("statNote", note);
+    setText("statFuelCost", fmt(fuelCost));
+    setText("statWashCost", fmt(washCost)); setText("statParkCost", fmt(parkCost));
+    setText("statPerOrder", totalOrders > 0 ? (Math.round((fuelCost + maintCost) / totalOrders * 100) / 100).toFixed(2) : "—");
+    setText("statServiceCost", fmt(serviceCost));
+    setText("statScooterTotal", fmt(fuelCost + maintCost));
+
+    // === 3-4. Эффективность и экономика заказа (расчёт — Report.economy) ===
+    const E = Report.economy(M);
+    setText("statOrders", totalOrders);
+    setText("statWorkDays", workDays);
+    setText("statAvgDay", fmt(E.avgDay));
+    setText("statAvgOrder", fmt(E.avgOrder));
+    setText("ecoKpd", E.kpd.toFixed(1) + "%");
+    setText("ecoProfit", fmt(E.workNet));
+    setText("ecoIncPerOrder", fmt(E.avgOrder));
+    setText("ecoFuelPerOrder", fmt(E.fuelPerOrder));
+    setText("ecoExpPerOrder", fmt(E.expPerOrder));
+    setText("ecoNetPerOrder", fmt(E.netPerOrder));
+    setText("ecoIncPerDay", fmt(E.avgDay));
+    setText("ecoNetPerDay", fmt(E.netPerDay));
+    const dt = Object.keys(State.getDays() || {}).filter(k => k.startsWith(M.ym)).sort()
+      .map(k => { const r = State.getDays()[k]; return [k.slice(8) + "." + k.slice(5, 7), num(r.night), num(r.ap), Trips.of(k).length]; })
+      .filter(r => r[1] + r[2] > 0);
+    const tr = (d, n, a, t, cls) => `<tr class="${cls}"><td>${d}</td><td>${n}</td><td>${a}</td><td>${n + a}</td><td>${t || "—"}</td></tr>`;
+    const tot = i => dt.reduce((s, r) => s + r[i], 0);
+    $("dayTable").innerHTML = dt.length
+      ? `<table class="tbl"><tr><th>Дата</th><th>🌙 Ночной</th><th>📦 Единый</th><th>Всего</th><th>Рейсы</th></tr>${dt.map(r => tr(...r, "")).join("")}${tr("Итого", tot(1), tot(2), tot(3), "sum")}</table>`
+      : "За этот месяц заказов нет";
+    setText("ecoMix", E.mix ? `🌙 ${E.mix.night} (${E.mix.nightPct}%) · 📦 ${E.mix.ap} (${E.mix.apPct}%)` : "—");
+    setText("ecoTips", E.tips);
+
+    // === 5. Скутер ===
+    const SC = Calc.scooter(prefix, M);
+    const { price, km: totalKm, kmIsMonthly, cons, costKm } = SC;
+
+    setText("statKmLabel", kmIsMonthly ? "🛵 Пробег (за месяц)" : "🛵 Пробег (всего)");
+
+    setText("statPrice", fmt(price));
+    setText("statKm", fmt(Math.round(totalKm * 10) / 10));
+    setText("statCons", kmIsMonthly ? cons.toFixed(2) + " л/100км" : "—");
+    setText("statCostKm", kmIsMonthly ? fmt(costKm) : "—");
+
+    // === 6. Графики ===
+    const nowYm = UI.date.local().slice(0, 7);
+    const MT = Report.monthlyTotals(days, nowYm, 6), sortedM = MT.keys;
+    const multiYear = new Set(sortedM.map(k => k.slice(0, 4))).size > 1;
+    drawBarChart("chartMonths", sortedM.map(k => MONTHS_SHORT[+k.slice(5, 7) - 1] + (multiYear ? " " + k.slice(2, 4) : "")), MT.values);
+
+        drawGroupedChart(
+      "chartNightAp",
+      monthKeys.map(k => k.slice(8, 10)),
+      monthKeys.map(k => num(days[k].night)),
+      monthKeys.map(k => num(days[k].ap))
+    );
+
+    const typeCnt = Report.typeCounts(days, monthKeys);
+    drawPie("pieTypes", [
+      { label: "Рабочий", value: typeCnt.work || 0, color: "#34c759" },
+      { label: "Короткий", value: typeCnt.short || 0, color: "#ff9500" },
+      { label: "Подмога", value: typeCnt.help || 0, color: "#007aff" },
+      { label: "Замена", value: typeCnt.replace || 0, color: "#af52de" },
+      { label: "Кор.замена", value: typeCnt.short_replace || 0, color: "#ffcc00" },
+      { label: "Выходной", value: typeCnt.weekend || 0, color: "#8e8e93" }
+    ]);
+
+    const top = Report.topDays(days, monthKeys, 5);
+    $("topDaysList").innerHTML = top.map((d, i) =>
+      `<div class="list-row"><span>${i + 1}. ${fmtDate(d.date)}</span><b>${fmt(d.total)} лей</b></div>`
+    ).join("") || `<div class="list-row muted">Нет данных</div>`;
+
+    // === 7. Прогноз (Report.forecast) ===
+    const F = Report.forecast(prefix, M, days, new Date());
+    setText("forecastSalary", fmt(F.salary));
+    setText("forecastDays", `${F.passedDays}/${F.daysInMonth}`);
+    setText("forecastByType", fmt(F.byType));
+    setText("forecastByAvg", fmt(F.byAvg));
+
+    // === 8. Категории ===
+    const CT = Report.categoryTotals(monthExp), sortedC = CT.list, catTotal = CT.total;
+    $("categoryList").innerHTML = sortedC.length
+      ? sortedC.map(([c, v]) => `<div class="list-row"><span>${esc(c)}</span><b>${fmt(v)} лей</b></div>` +
+          ((CT.subs && CT.subs[c]) || []).map(([s, sv]) => `<div class="list-row muted" style="padding-left:18px;font-size:13px"><span>↳ ${esc(s)}</span><b>${fmt(sv)} лей</b></div>`).join("")).join("") +
+        `<div class="list-row total-row"><span>Итого</span><b>${fmt(catTotal)} лей</b></div>`
+      : `<div class="list-row muted">Нет расходов</div>`;
+
+    renderMonthExtras(prefix);
+  }
+
+  // ===== Месячный отчёт: зарплата по периодам, сравнение, доходы, пустой месяц =====
+  let MR = null, YR = null, view = "month", curYear = new Date().getFullYear();
+
+  const deltaRow = (c, unit) => {
+    const sign = c.diff > 0 ? "+" : c.diff < 0 ? "−" : "";
+    const cls = c.good === null ? "" : c.good ? "pos" : "neg";
+    return `<div class="list-row"><span>${esc(c.label)}<br><span class="note" style="margin:0">было ${fmt(c.prev)}${unit}</span></span>
+      <span style="text-align:right"><b>${fmt(c.cur)}${unit}</b><br><span class="delta ${cls}">${c.diff === 0 ? "без изменений" : sign + fmt(Math.abs(c.diff)) + unit + (c.pct != null ? " (" + (c.pct > 0 ? "+" : "") + c.pct + "%)" : "")}</span></span></div>`;
+  };
+  const shareRows = (CT, empty) => CT.list.length
+    ? CT.list.map(([c, v]) => { const pct = CT.total ? v / CT.total * 100 : 0;
+        return `<div class="list-row" style="padding-bottom:2px;border-bottom:none"><span>${esc(c)}</span><b>${fmt(v)} лей <span class="note" style="margin:0">${Math.round(pct)}%</span></b></div><div class="share-bar"><i style="width:${pct.toFixed(1)}%"></i></div>`; }).join("")
+      + `<div class="list-row total-row"><span>Итого</span><b>${fmt(CT.total)} лей</b></div>`
+    : `<div class="list-row muted">${empty}</div>`;
+
+  function renderMonthExtras(ym) {
+    MR = Report.monthReport(ym);
+    $("mEmpty").hidden = MR.hasData;
+    if (!MR.hasData) $("mEmpty").textContent = "За этот месяц нет данных: ни смен, ни операций.";
+    $("mPeriods").innerHTML = MR.S.periods.map(p => {
+      const st = p.tax > 0 ? `<span class="neg">налог ${fmt(p.tax)}</span>` : p.due > 0 ? `<span style="color:var(--orange)">осталось ${fmt(p.due)}</span>` : p.accrued > 0 ? `<span class="pos">закрыт</span>` : `<span class="note" style="margin:0">нет начислений</span>`;
+      return `<div class="list-row"><span><b>${p.from}–${p.to}</b><br><span class="note" style="margin:0">начислено ${fmt(p.accrued)} · получено ${fmt(p.received)}</span></span><span style="text-align:right">${st}</span></div>`;
+    }).join("");
+    const [py, pm] = MR.prevYm.split("-");
+    setText("mCmpTitle", `↔ К прошлому месяцу (${MONTHS[+pm - 1].toLowerCase()} ${py})`);
+    const hasPrev = MR.PM.salary > 0 || MR.PM.income > 0 || MR.PM.expenses > 0 || MR.PM.totalOrders > 0;
+    $("mCmp").innerHTML = hasPrev ? MR.cmp.map(c => deltaRow(c, c.key === "totalOrders" || c.key === "workDays" ? "" : " лей")).join("")
+      : `<div class="list-row muted">В прошлом месяце нет данных для сравнения</div>`;
+    $("mIncList").innerHTML = shareRows(MR.inc, "Нет прочих доходов");
+  }
+
+  // ===== Годовой отчёт =====
+  function renderYear() {
+    const R = YR = Report.yearReport(curYear), T = R.T, E = R.E, nowYm = UI.date.month();
+    setText("yTitle", String(R.year));
+    $("yEmpty").hidden = R.hasData;
+    setText("ySalary", fmt(T.salary)); setText("yIncome", fmt(T.income)); setText("yExpenses", fmt(T.expenses));
+    setText("yNet", fmt(T.net)); setText("yNetTax", fmt(T.netAfterTax)); setText("yRecv", fmt(T.received));
+    setText("yDue", fmt(T.due)); setText("yTax", fmt(T.tax));
+    setText("yOrders", T.totalOrders); setText("yWorkDays", T.workDays);
+    setText("yAvgMonth", fmt(R.avgMonth)); setText("yAvgNet", fmt(R.avgNetMonth));
+    setText("yAvgDay", fmt(E.avgDay)); setText("yAvgOrder", fmt(E.avgOrder));
+    setText("yBest", R.best ? `${R.best.name.slice(0, 3)} · ${fmt(R.best.M.salary)}` : "—");
+    setText("yWorst", R.worst ? `${R.worst.name.slice(0, 3)} · ${fmt(R.worst.M.salary)}` : "—");
+
+    const shortM = R.months.map(m => MONTHS_SHORT[m.mo - 1]);
+    drawBarChart("yChartSal", shortM, R.months.map(m => m.M.salary));
+    drawGroupedChart("yChartIE", shortM, R.months.map(m => m.M.salary + m.M.income), R.months.map(m => m.M.expenses), "#34c759", "#ff3b30");
+
+    const cls = v => v < 0 ? "neg" : "";
+    $("yTable").innerHTML = `<tr><th>Месяц</th><th>Заработано</th><th>Расходы</th><th>Чистый</th></tr>` +
+      R.months.map(m => `<tr class="go${m.active ? "" : " zero"}" onclick="openMonth('${m.ym}')"><td>${MONTHS_SHORT[m.mo - 1]}${m.ym === nowYm ? " •" : ""}</td><td>${fmt(m.M.salary)}</td><td>${fmt(m.M.expenses)}</td><td class="${cls(m.M.net)}"><b>${fmt(m.M.net)}</b></td></tr>`).join("") +
+      `<tr class="sum"><td>Итого</td><td>${fmt(T.salary)}</td><td>${fmt(T.expenses)}</td><td class="${cls(T.net)}">${fmt(T.net)}</td></tr>`;
+    $("yTaxTable").innerHTML = `<tr><th>Месяц</th><th>Прочие доходы</th><th>Налог</th><th>После налога</th></tr>` +
+      R.months.map(m => `<tr class="go${m.active ? "" : " zero"}" onclick="openMonth('${m.ym}')"><td>${MONTHS_SHORT[m.mo - 1]}</td><td>${fmt(m.M.income)}</td><td>${fmt(m.M.salaryTax)}</td><td class="${cls(m.M.netAfterTax)}"><b>${fmt(m.M.netAfterTax)}</b></td></tr>`).join("") +
+      `<tr class="sum"><td>Итого</td><td>${fmt(T.income)}</td><td>${fmt(T.tax)}</td><td class="${cls(T.netAfterTax)}">${fmt(T.netAfterTax)}</td></tr>`;
+
+    setText("yFuel", fmt(T.fuelCost)); setText("yWash", fmt(T.washCost)); setText("yPark", fmt(T.parkCost)); setText("yPerOrder", T.totalOrders > 0 ? (Math.round((T.fuelCost + T.maintCost) / T.totalOrders * 100) / 100).toFixed(2) : "—"); setText("yServ", fmt(T.serviceCost));
+    setText("yScoot", fmt(T.fuelCost + T.maintCost)); setText("yKm", R.km > 0 ? fmt(Math.round(R.km)) : "—");
+    setText("yCostKm", R.km > 0 ? fmt(R.costKm) : "—"); setText("yKpd", E.kpd.toFixed(1) + "%"); setText("yProfit", fmt(E.workNet));
+
+    $("yCats").innerHTML = shareRows(R.cats, "Нет расходов");
+    $("yInc").innerHTML = shareRows(R.inc, "Нет прочих доходов");
+    drawPie("yTypes", [
+      { label: "Рабочий", value: R.types.work || 0, color: "#34c759" }, { label: "Короткий", value: R.types.short || 0, color: "#ff9500" },
+      { label: "Подмога", value: R.types.help || 0, color: "#007aff" }, { label: "Замена", value: R.types.replace || 0, color: "#af52de" },
+      { label: "Кор.замена", value: R.types.short_replace || 0, color: "#ffcc00" }, { label: "Выходной", value: R.types.weekend || 0, color: "#8e8e93" }]);
+    $("yTop").innerHTML = R.top.map((d, i) => `<div class="list-row"><span>${i + 1}. ${fmtDate(d.date)}</span><b>${fmt(d.total)} лей</b></div>`).join("") || `<div class="list-row muted">Нет данных</div>`;
+    setText("yCmpTitle", `↔ К ${R.year - 1} году`);
+    $("yCmp").innerHTML = R.hasPrev ? R.cmp.map(c => deltaRow(c, c.key === "totalOrders" || c.key === "workDays" ? "" : " лей")).join("")
+      : `<div class="list-row muted">В ${R.year - 1} году нет данных для сравнения</div>`;
+  }
+
+  // ===== Переключение, навигация =====
+  function setView(v) {
+    view = v === "year" ? "year" : "month";
+    $("viewMonth").hidden = view !== "month"; $("viewYear").hidden = view !== "year";
+    $("segMonth").classList.toggle("on", view === "month"); $("segYear").classList.toggle("on", view === "year");
+    if (view === "year") curYear = currentDate.getFullYear();
+    else if (currentDate.getFullYear() !== curYear && YR) currentDate = new Date(curYear, Math.min(currentDate.getMonth(), 11), 1);
+    try { history.replaceState(null, "", view === "year" ? "#year" : location.pathname + location.search); } catch (e) { /* ничего */ }
+    refresh(); window.scrollTo(0, 0);
+  }
+  function changeYear(d) { curYear += d; currentDate = new Date(curYear, currentDate.getMonth(), 1); renderYear(); }
+  function openMonth(ym) { const [y, m] = ym.split("-").map(Number); currentDate = new Date(y, m - 1, 1); selectedDate = null; $("dayStatsContainer").style.display = "none"; view = "month"; setView("month"); }
+  function refresh() { if (view === "year") renderYear(); else render(); }
+
+  // ===== Выгрузка =====
+  const curReport = () => view === "year"
+    ? { text: Report.yearText(YR || Report.yearReport(curYear), fmt), csv: Report.yearCsv(YR || Report.yearReport(curYear)), name: "otchet-" + curYear, title: "Отчёт за " + curYear + " год" }
+    : { text: Report.monthText(MR || Report.monthReport(UI.date.month()), fmt), csv: Report.monthCsv(MR || Report.monthReport(UI.date.month())), name: "otchet-" + MR.ym, title: "Отчёт за " + MONTHS[+MR.ym.slice(5, 7) - 1].toLowerCase() + " " + MR.ym.slice(0, 4) };
+  async function doCopy() {
+    const ok = await Backup.copyText(curReport().text);
+    ok ? Notify.show("Отчёт скопирован") : Notify.error("Не удалось скопировать — используйте «Поделиться» или CSV");
+  }
+  async function doShare() {
+    const r = curReport();
+    if (navigator.share) { try { await navigator.share({ title: r.title, text: r.text }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+    doCopy();
+  }
+  async function doCsv() {
+    const r = curReport(), file = r.name + ".csv";
+    try {
+      const f = new File([r.csv], file, { type: "text/csv" });
+      if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: r.title }); return; }
+    } catch (e) { if (e && e.name === "AbortError") return; }
+    const url = URL.createObjectURL(new Blob([r.csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a"); a.href = url; a.download = file; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    Notify.show("Файл " + file + " сохранён");
+  }
+  function doPrint() { const t = document.title; document.title = curReport().title; window.print(); document.title = t; }
+
+  setView(location.hash === "#year" ? "year" : "month");
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+  window.addEventListener("pageshow", e => { if (e.persisted) refresh(); });
+</script>
+</body>
+</html>

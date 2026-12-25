@@ -1,0 +1,774 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>📋 План и факт</title>
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/components.css">
+  <style>
+    .container { max-width: 480px; margin: 0 auto; padding: 16px; padding-top: calc(16px + env(safe-area-inset-top, 0px)); padding-bottom: 90px; }
+    .monthbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .mb-arrow { width: 48px; height: 48px; flex: 0 0 auto; border-radius: 12px; border: 1px solid var(--border); background: var(--panel); color: var(--accent); font-size: 20px; cursor: pointer; }
+    .mb-title { flex: 1; text-align: center; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 6px 8px; cursor: pointer; min-width: 0; }
+    .mb-title b { display: block; font-size: 18px; }
+    .mb-title small { display: block; font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+    .tocur { width: 100%; margin-bottom: 12px; padding: 10px; border: 1px dashed var(--accent); border-radius: 10px; background: transparent; color: var(--accent); font-size: 14px; font-weight: 600; cursor: pointer; }
+    .mrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; margin-top: 8px; cursor: pointer; }
+    .mrow.on { border-color: var(--accent); background: var(--help-bg); }
+    .mrow b { font-size: 16px; }
+    .mrow-r { text-align: right; font-weight: 600; font-size: 14px; white-space: nowrap; }
+    .modal-box .big-ok { width: 100%; margin-top: 14px; padding: 12px; border: none; border-radius: 10px; background: var(--accent); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
+    .mdel { background: none; border: none; font-size: 18px; cursor: pointer; margin-left: 6px; }
+    .src-tag.carry { color: var(--orange); background: transparent; border: 1px solid var(--orange); }
+
+    .goal-banner { background: var(--warn-bg); border-left: 5px solid #ffb800; padding: 10px 14px; margin-bottom: 12px; border-radius: 0 8px 8px 0; font-size: 14px; white-space: pre-line; cursor: pointer; color: #8a5a00; }
+    :root[data-theme="dark"] .goal-banner { color: #ffcf80; }
+
+    .sum { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; }
+    .sum small.l { display: block; font-size: 13px; color: var(--text-dim); font-weight: 600; }
+    .sum .big { display: block; font-size: 32px; font-weight: 800; color: var(--orange); margin: 2px 0 8px; overflow-wrap: anywhere; }
+    .sum.done .big { color: var(--green); }
+    .bar { height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; }
+    .bar i { display: block; height: 100%; width: 0; background: var(--green); transition: width .25s; }
+    .sum-sub { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--text-dim); }
+    .pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .pairs > div { min-width: 0; }
+    .pairs small { display: block; font-size: 12px; font-weight: 700; color: var(--muted, #8e8e93); text-transform: uppercase; letter-spacing: .3px; }
+    .pairs b { display: block; font-size: 26px; font-weight: 800; color: var(--accent); margin: 2px 0; overflow-wrap: anywhere; }
+    .pairs b.neg { color: var(--red); }
+    .pairs i { display: block; font-style: normal; font-size: 12px; color: var(--muted, #8e8e93); }
+    .sum-inc { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 14px; }
+    .sum details { margin-top: 10px; }
+    .sum summary { font-size: 13px; color: var(--accent); cursor: pointer; font-weight: 600; }
+    .totals { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 8px; }
+    .tot { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+    .tot small { display: block; font-size: 12px; color: var(--text-dim); font-weight: 600; }
+    .tot b { display: block; font-size: 17px; margin-top: 2px; overflow-wrap: anywhere; }
+    .tot.diff b { color: var(--red); }
+    .tot.diff.plus b { color: var(--green); }
+    .tot.potw b, .tot.mine b { color: var(--accent); }
+    .tot.potw.neg b, .tot.mine.neg b { color: var(--red); }
+    .auto-row { display: flex !important; align-items: center; gap: 8px; color: var(--text) !important; font-size: 14px !important; margin-top: 6px !important; }
+    .auto-row input { width: 20px !important; height: 20px; margin: 0 !important; accent-color: var(--accent); flex: 0 0 auto; }
+    .auto-sub { margin-left: 22px; }
+
+    .toolbar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+    .toolbar button { padding: 10px 2px; border-radius: 10px; font-size: 12px; font-weight: 600; cursor: pointer; background: var(--panel); color: var(--text); border: 1px solid var(--border); line-height: 1.3; }
+    .toolbar button.pri { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .chip { display: block; margin: 0 auto 12px; padding: 6px 14px; border-radius: 16px; border: 1px solid var(--border); background: transparent; color: var(--text-dim); font-size: 13px; cursor: pointer; }
+
+    .section { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+    .section h2 { font-size: 16px; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; cursor: pointer; }
+    .section h2 > span:first-child { color: var(--accent); overflow-wrap: anywhere; min-width: 0; }
+    .section h2 small { font-size: 13px; color: var(--text-dim); font-weight: 600; white-space: nowrap; }
+    .section h2 .chev { display: inline-block; width: 1.1em; color: var(--text-dim); font-size: 12px; transition: transform .15s; }
+    .section:not(.collapsed) h2 .chev { transform: rotate(90deg); }
+    .section.collapsed h2 { margin-bottom: 0; }
+    .section.collapsed .sbody { display: none; }
+    .srow { display: flex; gap: 8px; }
+    .srow .addhere { flex: 1; }
+    .srow .addhere.sed { flex: 0 0 auto; width: auto; padding: 9px 16px; color: var(--text-dim); }
+    .section h2 .tg { white-space: nowrap; display: inline-block; }
+    .section h2 .tg { font-size: 11px; font-weight: 600; color: var(--text-dim); border: 1px solid var(--border); border-radius: 6px; padding: 0 5px; margin-left: 6px; }
+
+    .task { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); }
+    .task input[type="checkbox"] { width: 26px; height: 26px; flex: 0 0 auto; accent-color: var(--accent); }
+    .tbody { flex: 1; min-width: 0; cursor: pointer; }
+    .ttl { font-weight: 600; overflow-wrap: anywhere; }
+    .task.closed .ttl { text-decoration: line-through; color: var(--text-dim); }
+    .tmeta { margin-top: 2px; }
+    .tnote { font-size: 12px; color: var(--text-dim); margin-top: 2px; white-space: pre-line; overflow-wrap: anywhere; }
+    .src-tag { display: inline-block; font-size: 11px; font-weight: 600; color: var(--accent); background: var(--help-bg); border-radius: 6px; padding: 1px 6px; margin: 2px 4px 0 0; }
+    .tamt { text-align: right; flex: 0 0 auto; max-width: 42%; cursor: pointer; }
+    .tamt b { display: block; font-size: 17px; }
+    .tamt b.ok { color: var(--green); }
+    .tamt small { display: block; font-size: 11px; color: var(--text-dim); }
+
+    .addhere { width: 100%; margin-top: 6px; padding: 9px; border: 1px dashed var(--border); border-radius: 10px; background: transparent; color: var(--accent); font-size: 14px; font-weight: 600; cursor: pointer; }
+    .empty { color: var(--text-dim); font-size: 14px; padding: 8px 0; }
+    .footer { text-align: center; margin-top: 16px; font-size: 14px; color: var(--text-dim); white-space: pre-line; cursor: pointer; }
+    details.more-f { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 8px; }
+    details.more-f summary { font-size: 14px; color: var(--accent); cursor: pointer; font-weight: 600; }
+    .modal-box .row .del { background: var(--red-bg); color: var(--red); flex: 0 0 auto; }
+
+    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 3000; overflow-y: auto; }
+    .modal.on { display: block; }
+    .modal-box { background: var(--panel); color: var(--text); margin: calc(5vh + env(safe-area-inset-top, 0px)) auto 24px; padding: 20px; border-radius: 16px; width: 90%; max-width: 400px; }
+    .modal-box h3 { font-size: 18px; margin-bottom: 12px; text-align: center; }
+    .modal-box label { display: block; font-size: 13px; color: var(--text-dim); margin-top: 10px; }
+    .modal-box input, .modal-box textarea, .modal-box select { width: 100%; padding: 10px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 16px; background: var(--bg); color: var(--text); font-family: inherit; margin-top: 4px; }
+    .modal-box textarea { min-height: 80px; resize: vertical; }
+    .modal-box textarea.big { min-height: 150px; }
+    .modal-box .row { display: flex; gap: 8px; margin-top: 16px; }
+    .modal-box .row button { flex: 1; padding: 12px; border: none; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; }
+    .modal-box .ok { background: var(--accent); color: #fff; }
+    .modal-box .no { background: var(--border); color: var(--text); }
+    .modal-box .link { width: 100%; margin-top: 12px; padding: 10px; border: 1px dashed var(--border); border-radius: 10px; background: transparent; color: var(--accent); font-size: 14px; font-weight: 600; cursor: pointer; }
+    .modal-box label.chk { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 14px; margin-top: 12px; }
+    .modal-box label.chk input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+    .hint { font-size: 12px; color: var(--text-dim); margin-top: 6px; line-height: 1.4; }
+    .err { color: var(--red); font-size: 13px; min-height: 18px; margin-top: 6px; }
+  .fundnote{font-size:13px;line-height:1.5;color:var(--text-dim);padding:6px 2px 10px}.fundnote b{color:var(--text)}
+  .carry{display:flex;gap:10px;align-items:flex-start;margin-top:10px;padding:10px;border:1px dashed var(--border);border-radius:10px;font-size:13px;line-height:1.4;cursor:pointer}
+  .carry input{width:20px;height:20px;flex:none;margin-top:1px;accent-color:var(--accent)}
+  .linkbtn{width:100%;margin-top:8px;padding:11px;border:1px dashed var(--accent);border-radius:10px;background:transparent;color:var(--accent);font:inherit;font-weight:600;cursor:pointer}
+.lpick{max-height:48vh;overflow:auto;margin:6px 0;border:1px solid var(--border);border-radius:10px}
+.lrow{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-bottom:1px solid var(--border);cursor:pointer}
+.lrow:last-child{border-bottom:0}.lrow input{width:auto;margin-top:3px}.lrow small{display:block;color:var(--text-dim);font-size:12px}
+.lrow .am{margin-left:auto;font-weight:700;white-space:nowrap}
+
+.pairs b.pos{color:var(--green)}
+.pairs .ps{display:block;font-size:12px;color:var(--text-dim)}
+.tot.mine.neg b{color:var(--red)}
+.fundrow{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:6px 0;border-top:1px solid var(--border)}
+.fundrow:first-child{border-top:0}
+.fundrow b{display:inline;font-size:15px;color:var(--text)}
+.fundrow b.pos{color:var(--green)}.fundrow b.neg{color:var(--red)}
+.pairs .fundrow{font-size:12px;padding:2px 0;border-top:0;gap:6px;align-items:baseline}
+.pairs .fundrow span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pairs .fundrow b{font-size:13px;flex:none;white-space:nowrap}
+.fundrow b{white-space:nowrap;flex:none}
+.pairs{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="monthbar">
+    <button class="mb-arrow" onclick="shiftMonth(-1)" aria-label="Предыдущий месяц">◀</button>
+    <div class="mb-title" onclick="openMonths()"><b id="mName">—</b><small id="mSub"></small></div>
+    <button class="mb-arrow" onclick="shiftMonth(1)" aria-label="Следующий месяц">▶</button>
+  </div>
+  <button class="tocur" id="toCur" onclick="goCurrent()" style="display:none">↩ К текущему месяцу</button>
+
+  <div class="goal-banner" id="goalBanner" onclick="openSettings()" style="display:none"></div>
+
+  <div class="sum" id="sum">
+    <small class="l" id="sumLabel">Осталось заплатить</small>
+    <b class="big" id="sumLeft">0 лей</b>
+    <div class="bar"><i id="barFill"></i></div>
+    <div class="sum-sub"><span id="sumPaid"></span><span id="sumCnt"></span></div>
+    <div class="sum-inc" id="sumInc" style="display:none"></div>
+    <div class="pairs" id="pairs" style="display:none">
+      <div id="pairPot"><small>💵 Фонды</small><b id="pairPotV"></b><div class="ps" id="pairPotS"></div></div>
+      <div id="pairMine"><small>👤 Мои остались</small><b id="pairMineV">0</b><i id="pairMineS"></i></div>
+    </div>
+    <details>
+      <summary>Подробнее</summary>
+      <div class="totals">
+        <div class="tot"><small>Из чего складывается сумма расходов</small><div id="totBreak"></div><div class="hint">Доходы и фонды в расходы не входят.</div></div>
+        <div class="tot" id="totPotWrap"><small>Фонды: остатки</small><div id="totPot"></div></div>
+        <div class="tot mine" id="totMineWrap"><small>Мои: остаток</small><b id="totMine">0</b><div class="hint" id="totMineSub"></div></div>
+      </div>
+    </details>
+  </div>
+
+  <div class="toolbar">
+    <button class="pri" onclick="openTaskModal(null)">➕<br>Задача</button>
+    <button onclick="openMonths()">📅<br>Месяцы</button>
+    <button onclick="openSettings()">⚙<br>Настройки</button>
+  </div>
+
+  <button class="chip" id="closedBtn" onclick="toggleClosed()" style="display:none"></button>
+  <div id="sections"></div>
+  <button class="addhere" onclick="openSectionModal(null)">📂 Добавить блок</button>
+
+  <div class="footer" id="checkpoint" onclick="openSettings()" style="display:none"></div>
+</div>
+
+<nav class="tabbar"><div class="in">
+  <a href="app.html#home"><span>🏠</span>Главная</a>
+  <a href="fin.html"><span>💼</span>Финансы</a>
+  <a href="app.html#calendar"><span>📅</span>Календарь</a>
+  <a href="app.html#goals"><span>🎯</span>Цели</a>
+  <a href="app.html#more" class="active"><span>☰</span>Ещё</a>
+</div></nav>
+
+<!-- Модалка задачи -->
+<div id="taskModal" class="modal">
+  <div class="modal-box">
+    <h3 id="taskModalTitle">Новая задача</h3>
+    <label>Название</label>
+    <input id="tTitle" placeholder="Например: Газ">
+    <label>Сумма (лей)</label>
+    <input id="tPlan" inputmode="decimal" placeholder="0" oninput="pctClear()">
+    <div id="tPctBox">
+      <label>…или % от дохода (необязательно)</label>
+      <div style="display:flex;gap:6px;align-items:center">
+        <button type="button" class="linkbtn" style="width:auto;margin:0;padding:10px 12px" onclick="pctChanged(10)">10%</button>
+        <button type="button" class="linkbtn" style="width:auto;margin:0;padding:10px 12px" onclick="pctChanged(20)">20%</button>
+        <button type="button" class="linkbtn" style="width:auto;margin:0;padding:10px 12px" onclick="pctChanged(30)">30%</button>
+        <input id="tPct" inputmode="decimal" placeholder="свой %" oninput="pctChanged()" style="flex:1;min-width:0">
+      </div>
+      <select id="tPctBase" onchange="pctChanged()"><option value="plan">от запланированных доходов</option><option value="fact">от полученных доходов</option></select>
+      <div class="hint" id="tPctHint"></div>
+    </div>
+    <label>Блок</label>
+    <select id="tSection" onchange="syncFrom()"></select>
+    <div id="tFundWrap" style="display:none">
+      <label>Что это</label>
+      <select id="tFundDir" onchange="syncFrom()"><option value="in">Взнос в фонд</option><option value="out">Трата из фонда</option></select>
+      <div id="tWhoWrap"><label>Кто вносит</label><select id="tWho"><option value="me">Я (уходит из моего кармана)</option><option value="other">Другой человек (мой карман не трогает)</option></select></div>
+    </div>
+    <details class="more-f" id="tLinkBox">
+      <summary>🔗 Привязка трат и платежей (для бюджета)</summary>
+      <div class="mut" style="margin:4px 0">Факт задачи считается из привязанного: траты категории, платежи по долгу, карте, кредиту, ломбарду, пополнения цели, а для доходов — поступления по категории или зарплата. Без подкатегории — вся категория.</div>
+      <div id="tLinks" style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0"></div>
+      <select id="tLinkK" onchange="linkKindChanged()">
+        <option value="cat">🧾 Категория трат</option><option value="debt">🤝 Долг человеку</option><option value="card">💳 Кредитная карта</option>
+        <option value="credit">🏛 Кредит</option><option value="lombard">🏷 Ломбард</option><option value="goal">🎯 Цель накоплений</option>
+        <option value="inc">💵 Категория дохода</option><option value="salary">💼 Зарплата из «Учёта»</option>
+      </select>
+      <select id="tLinkC" onchange="linkCatChanged()" style="margin-top:6px"></select>
+      <select id="tLinkS" style="margin-top:6px"></select>
+      <button type="button" class="no" style="margin-top:6px" onclick="linkAdd()">＋ Добавить привязку</button>
+    </details>
+    <details class="more-f" id="tMore">
+      <summary>Дополнительно</summary>
+      <label>Заметка</label>
+      <textarea id="tNote" placeholder="Необязательно"></textarea>
+    </details>
+    <div class="err" id="tErr"></div>
+    <div class="row">
+      <button class="ok" onclick="saveTask()">💾 Сохранить</button>
+      <button class="no" onclick="closeTaskModal()">Отмена</button>
+      <button class="del" id="tDel" onclick="deleteTask()" aria-label="Удалить">🗑</button>
+    </div>
+  </div>
+</div>
+
+<!-- Модалка блока -->
+<div id="secModal" class="modal">
+  <div class="modal-box">
+    <h3 id="secModalTitle">Новый блок</h3>
+    <label>Название</label>
+    <input id="secName" placeholder="Например: Коммунальные">
+    <label>Что в блоке</label>
+    <select id="secType" onchange="secTypeChanged()"><option value="out">💸 Расходы</option><option value="inc">💵 Доходы</option><option value="fund">🏦 Фонд (кошелёк)</option></select>
+    <div id="secPayWrap" style="display:none"><label>Откуда платятся расходы этого блока</label><select id="secPayFrom"></select></div>
+    <div class="hint" id="secFundHint" style="display:none">Фонд — это кошелёк. Взносы в него плюсуются, траты вычитаются. Если расходный блок платится из этого фонда, оплаченные задачи блока списываются с него.</div>
+    <label class="chk"><input type="checkbox" id="secRec"> 🔁 Повторять задачи блока каждый месяц</label>
+    <div class="hint">Новый месяц получит все задачи блока заново (не оплачены). Лишнюю задачу удалите в нужном месяце — дальше она подтягиваться не будет.</div>
+    <div class="err" id="secErr"></div>
+    <div class="row">
+      <button class="ok" onclick="saveSection()">💾 Сохранить</button>
+      <button class="no" onclick="closeSectionModal()">Отмена</button>
+      <button class="del" id="secDel" onclick="deleteSection()" aria-label="Удалить блок">🗑</button>
+    </div>
+  </div>
+</div>
+
+<!-- Модалка создания месяца -->
+<div id="createModal" class="modal">
+  <div class="modal-box">
+    <h3 id="createTitle">Новый месяц</h3>
+    <div class="hint">Невыполненные задачи прошлого месяца можно перенести.</div>
+    <button class="big-ok" onclick="doCreate(true)">↪ Перенести невыполненное</button>
+    <button class="link" onclick="doCreate(false)">📄 Пустой месяц (только блоки, без дел и сумм)</button>
+    <button class="link" onclick="doCreate('clean')">🧼 Чистый лист (без блоков, цели и повторов)</button>
+    <div class="row"><button class="no" onclick="closeCreate()">Отмена</button></div>
+  </div>
+</div>
+
+<!-- Модалка месяцев -->
+<div id="monthsModal" class="modal">
+  <div class="modal-box">
+    <h3>📅 Месяцы</h3>
+    <div id="monthsList"></div>
+    <button class="link" onclick="createNext()">➕ Создать следующий месяц</button>
+    <div class="row"><button class="no" onclick="closeMonths()">Закрыть</button></div>
+  </div>
+</div>
+
+<!-- Модалка настроек плана -->
+<div id="setModal" class="modal">
+  <div class="modal-box">
+    <h3>Настройки плана</h3>
+    <label>Цель месяца (необязательно)</label>
+    <textarea id="sGoal" placeholder="Что важно сделать в этом месяце"></textarea>
+    <label>Итоги месяца (необязательно)</label>
+    <textarea id="sCheck" placeholder="Что получилось"></textarea>
+    <label class="chk"><input type="checkbox" id="cfgClean"> 🧼 Новый месяц начинать с чистого листа</label>
+    <div class="hint">При наступлении месяца план создаётся пустым: без переноса невыполненного, блоков, цели и повторяющихся задач.</div>
+    <label>Скутер: напомнить за (км до замены)</label>
+    <input id="cfgKm" type="number" inputmode="numeric" placeholder="300">
+    <label>и за (дней до срока)</label>
+    <input id="cfgDays" type="number" inputmode="numeric" placeholder="30">
+    <div class="err" id="sErr"></div>
+    <div class="row">
+      <button class="ok" onclick="saveSettings()">💾 Сохранить</button>
+      <button class="no" onclick="closeSettings()">Отмена</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/lib/storage.js"></script>
+<script src="js/lib/ui.js"></script>
+<script src="js/lib/notify.js"></script>
+<script src="js/lib/theme.js"></script>
+<script src="js/lib/pin.js"></script>
+<script src="js/lib/backup.js"></script>
+<script src="js/domain/state.js"></script>
+<script src="js/domain/migrate.js"></script>
+<script>Schema.run();</script>
+<script src="js/domain/plan.js"></script>
+<script>
+  Theme.init();
+  const $ = id => document.getElementById(id);
+  const esc = UI.esc;
+  const fmt = x => (+x || 0).toLocaleString("ru-RU", { maximumFractionDigits: 0 });
+  const num = Plan.num;
+  const newId = () => "t_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const curYm = () => UI.date.month();
+  const { addMonth, monthLabel, blankPlan } = Plan;
+  const isIncSec = Plan.isIncSec, isFundSec = Plan.isFundSec, isDone = Plan.isDone, taskKind = Plan.taskKind;
+  const snd = n => { try { if (typeof Sound !== "undefined") Sound.play(n); } catch (e) {} };
+  const startMode = () => (AppStorage.get("plan_cfg", {}) || {}).cleanStart ? "clean" : true;
+
+  // Все месяцы: { "2026-11": {v, ym, month, goal, checkpoint, sections}, ... }
+  function loadAll() {
+    let pl = AppStorage.get("plans", null);
+    if (!pl || typeof pl !== "object" || Array.isArray(pl)) pl = {};
+    Object.keys(pl).forEach(k => {
+      if (!/^\d{4}-\d{2}$/.test(k) || !pl[k] || typeof pl[k] !== "object") { delete pl[k]; return; }
+      const p = pl[k];
+      p.ym = k; if (!p.month) p.month = monthLabel(k);
+      if (!Array.isArray(p.sections)) p.sections = [];
+      p.sections.forEach(s => {
+        if (!Array.isArray(s.tasks)) s.tasks = [];
+        if (!s.key) s.key = "s_" + newId();
+        s.tasks.forEach(t => { if (!t.id) t.id = newId(); });
+      });
+    });
+    return pl;
+  }
+  let plans = loadAll();
+  let viewYm = curYm();
+  let P = null;
+  let editingTaskId = null;
+  let showClosed = false;
+  const openSecs = new Set(AppStorage.get("plan_open", []) || []);   // какие блоки раскрыты (по умолчанию все свёрнуты)
+
+  function persist() { plans[viewYm] = P; AppStorage.set("plans", plans); }
+  function saveAll() { AppStorage.set("plans", plans); }
+
+  /* ===== Рендер ===== */
+  function render() {
+    if (!plans[viewYm]) viewYm = curYm();
+    if (!plans[viewYm]) { plans[viewYm] = Plan.buildMonth(plans, viewYm, startMode(), newId); saveAll(); }
+    P = plans[viewYm];
+    const cur = curYm();
+    if (viewYm >= cur && Plan.applyPct(P)) persist();   // «% от дохода» пересчитывается; прошлые месяцы не трогаем
+    $("mName").textContent = monthLabel(viewYm);
+    $("mSub").textContent = viewYm === cur ? "текущий месяц" : viewYm < cur ? "📚 история" : "🔮 впереди";
+    $("toCur").style.display = viewYm === cur ? "none" : "block";
+    $("goalBanner").style.display = P.goal ? "" : "none";
+    $("goalBanner").textContent = P.goal || "";
+    $("checkpoint").style.display = P.checkpoint ? "" : "none";
+    $("checkpoint").textContent = P.checkpoint || "";
+    const closedN = P.sections.reduce((a, s) => a + s.tasks.filter(isDone).length, 0);
+    $("closedBtn").style.display = closedN ? "" : "none";
+    $("closedBtn").textContent = showClosed ? "Скрыть закрытые" : `Показать закрытые (${closedN})`;
+    // кошельки (фонды) всегда сверху
+    $("sections").innerHTML = P.sections.filter(isFundSec).concat(P.sections.filter(x => !isFundSec(x))).map(sectionHtml).join("") +
+      (P.sections.length ? "" : `<div class="empty" style="text-align:center;padding:24px 0">Блоков нет. Нажмите «📂 Добавить блок».</div>`);
+    updateTotals();
+    fixBar();
+  }
+  function toggleClosed() { showClosed = !showClosed; render(); }
+  // iOS: когда высота страницы меняется во время прокрутки, закреплённая панель может «уехать». Заставляем пересчитать её положение.
+  function fixBar() {
+    const t = document.querySelector(".tabbar"); if (!t) return;
+    const go = () => { t.style.display = "none"; void t.offsetHeight; t.style.display = ""; };
+    go(); requestAnimationFrame(go); setTimeout(go, 250);
+  }
+  window.addEventListener("resize", fixBar);
+  window.addEventListener("orientationchange", fixBar);
+  function toggleSec(key, h2) {
+    const box = h2.closest(".section");
+    const open = box.classList.contains("collapsed");
+    box.classList.toggle("collapsed", !open);
+    if (open) openSecs.add(key); else openSecs.delete(key);
+    AppStorage.set("plan_open", Array.from(openSecs));
+    fixBar();
+  }
+
+  const tid = el => el.closest("[data-id]").dataset.id;
+  const skey = el => el.closest("[data-key]").dataset.key;
+
+  function sectionHtml(sec) {
+    const inc = isIncSec(sec), fund = isFundSec(sec), pf = Plan.secPayFrom(P, sec);
+    const rows = sec.tasks.map(t => ({ t, closed: isDone(t) }));
+    const openAll = rows.filter(r => !r.closed);
+    const shown = showClosed ? openAll.concat(rows.filter(r => r.closed)) : openAll;
+    let right = "";
+    let fundNote = "";
+    if (fund) {
+      const f = Plan.fundList(P, Plan.fundCarry(plans, viewYm, "fact")).find(x => x.key === sec.key);
+      right = fmt(f ? f.bal : 0) + " лей";
+      const po = Plan.fundCarry(plans, viewYm, "plan")[sec.key] || 0, pn = Plan.fundNet(P, sec.key, "plan") || 0;
+      if (po || pn || (f && (f.open || f.bal))) fundNote = `<div class="fundnote">С прошлых месяцев: <b>${fmt(f ? f.open : 0)}</b> · за этот месяц: <b>${fmt(f ? f.bal - f.open : 0)}</b><br>По плану на конец месяца в фонде: <b>${fmt(po + pn)}</b> лей (было ${fmt(po)}, взносы − расходы ${fmt(pn)})</div>`;
+    }
+    else if (inc) {
+      const planS = rows.reduce((a, r) => a + num(r.t.plan), 0);
+      const factS = rows.filter(r => r.closed).reduce((a, r) => a + num(r.t.plan), 0);
+      right = `${fmt(factS)} из ${fmt(planS)}`;
+    } else {
+      const left = openAll.reduce((a, r) => a + num(r.t.plan), 0);
+      right = left > 0 ? `осталось ${fmt(left)}` : (rows.length && !openAll.length) ? "✅ всё оплачено" : "";
+    }
+    const body = shown.map(r => taskHtml(r.t, r.closed, fund)).join("") ||
+      `<div class="empty">${sec.tasks.length ? "Всё закрыто ✅" : "Задач пока нет"}</div>`;
+    return `<div class="section${openSecs.has(sec.key) ? "" : " collapsed"}" data-key="${esc(sec.key)}">
+      <h2 onclick="toggleSec(skey(this), this)"><span><span class="chev">▶</span>${esc(sec.title)}${inc ? `<span class="tg">доходы</span>` : ""}${fund ? `<span class="tg">кошелёк</span>` : ""}${pf ? `<span class="tg">из фонда</span>` : ""}${sec.rec ? `<span class="tg">🔁</span>` : ""}</span><small>${right}</small></h2>
+      <div class="sbody">
+      ${fundNote}${body}
+      <div class="srow"><button class="addhere" onclick="openTaskModal(null, skey(this))">➕ Задача</button><button class="addhere sed" onclick="openSectionModal(skey(this))">✎ Блок</button></div>
+      </div>
+    </div>`;
+  }
+
+  function taskHtml(t, closed, fund) {
+    const p = num(t.plan), k = taskKind(t);
+    const tags = [
+      fund ? `<span class="src-tag" style="cursor:pointer" onclick="event.stopPropagation();toggleKind(tid(this))">${k === "in" ? (t.who === "other" ? "чужой взнос" : "взнос") : "трата"} ⇄</span>` : "",
+      t.pct > 0 ? `<span class="src-tag">${esc(t.pct)}% от дохода</span>` : "",
+      t.from ? `<span class="src-tag carry">↪ из ${esc(monthLabel(t.from))}</span>` : ""
+    ].filter(Boolean).join("");
+    const amt = closed ? `<b class="ok">✓ ${fmt(p)}</b>` : `<b>${p ? fmt(p) : "—"}</b>`;
+    return `<div class="task${closed ? " closed" : ""}" data-id="${esc(t.id)}">
+      <input type="checkbox" ${closed ? "checked" : ""} onchange="toggleDone(tid(this), this.checked)" aria-label="Готово">
+      <div class="tbody" onclick="openTaskModal(tid(this))">
+        <div class="ttl">${esc(t.title)}</div>
+        ${tags ? `<div class="tmeta">${tags}</div>` : ""}
+        ${t.note ? `<div class="tnote">${esc(t.note)}</div>` : ""}
+      </div>
+      <div class="tamt" onclick="openTaskModal(tid(this))">${amt}</div>
+    </div>`;
+  }
+  function findTask(id) {
+    for (const s of P.sections) { const i = s.tasks.findIndex(t => t.id === id); if (i >= 0) return { sec: s, task: s.tasks[i], idx: i }; }
+    return null;
+  }
+  function toggleKind(id) { const f = findTask(id); if (!f) return; f.task.kind = taskKind(f.task) === "in" ? "out" : "in"; persist(); render(); }
+  // Галочка = оплачено на сумму плана
+  function toggleDone(id, val) {
+    const f = findTask(id); if (!f) return;
+    f.task.done = !!val;
+    snd(val ? "done" : "undo");
+    persist(); render();
+  }
+
+  function updateTotals() {
+    const T = Plan.totals(P, Plan.fundCarry(plans, viewYm, "fact"));
+    const exp = P.sections.filter(Plan.isExpSec).flatMap(s => s.tasks);
+    const nDone = exp.filter(isDone).length;
+    const allPaid = T.plan > 0 && T.left <= 0;
+    $("sum").classList.toggle("done", allPaid);
+    $("sumLabel").textContent = allPaid ? "Всё оплачено 🎉" : "Осталось заплатить";
+    $("sumLeft").textContent = fmt(T.left) + " лей";
+    $("barFill").style.width = (T.plan > 0 ? Math.min(100, Math.max(0, T.fact / T.plan * 100)) : 0) + "%";
+    $("sumPaid").textContent = `Оплачено ${fmt(T.fact)} из ${fmt(T.plan)} лей`;
+    $("sumCnt").textContent = exp.length ? `Закрыто ${nDone} из ${exp.length}` : "";
+    $("sumInc").style.display = T.hasInc ? "" : "none";
+    if (T.hasInc) $("sumInc").textContent = `💵 Доходы: получено ${fmt(T.incFact)} из ${fmt(T.incPlan)} · после платежей по плану останется ${fmt(T.balance)} лей`;
+
+    const row = (a, b, extra) => `<div style="display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:4px;${extra || ""}"><span>${a}</span><b style="display:inline;font-size:14px">${b}</b></div>`;
+    $("totBreak").innerHTML = P.sections.map(sec => {
+      if (!Plan.isExpSec(sec)) return "";
+      const p = sec.tasks.reduce((a, t) => a + num(t.plan), 0);
+      return p > 0 ? row(esc(sec.title), fmt(p)) : "";
+    }).join("") + row("Итого расходы (план)", fmt(T.plan), "margin-top:6px;border-top:1px solid var(--border);padding-top:4px");
+
+    const showPot = T.hasFund, showMine = T.hasInc || T.hasFund;
+    const fundsHtml = T.funds.map(f => `<div class="fundrow"><span>${esc(f.title)}</span><b class="${f.bal >= 0 ? "pos" : "neg"}">${fmt(f.bal)}</b></div>`).join("");
+    $("totPotWrap").style.display = showPot ? "" : "none";
+    $("totPot").innerHTML = fundsHtml;
+
+    const m = T.mine.in - T.mine.out - T.mine.saved;
+    const sub = `получено ${fmt(T.mine.in)} · потрачено ${fmt(T.mine.out)}` + (T.mine.saved ? ` · в фонды ${fmt(T.mine.saved)}` : "");
+    $("totMineWrap").style.display = showMine ? "" : "none";
+    $("totMine").textContent = fmt(m) + " лей";
+    $("totMineWrap").classList.toggle("neg", m < 0);
+    $("totMineSub").textContent = sub;
+
+    $("pairs").style.display = showPot || showMine ? "" : "none";
+    $("pairPot").style.display = showPot ? "" : "none";
+    $("pairMine").style.display = showMine ? "" : "none";
+    $("pairs").style.gridTemplateColumns = showPot && showMine ? "minmax(0,1.15fr) minmax(0,1fr)" : "1fr";
+    const totalFunds = T.funds.reduce((a, f) => a + f.bal, 0);
+    $("pairPotV").textContent = fmt(totalFunds) + " лей";
+    $("pairPotV").classList.toggle("neg", totalFunds < 0);
+    $("pairPotS").innerHTML = fundsHtml;
+    $("pairMineV").textContent = fmt(m) + " лей";
+    $("pairMineV").classList.toggle("neg", m < 0);
+    $("pairMineV").classList.toggle("pos", m > 0);
+    $("pairMineS").textContent = sub;
+  }
+
+  /* ===== Блоки ===== */
+  let editingSecKey = null;
+  function openSectionModal(key) {
+    editingSecKey = key || null;
+    const sec = key ? P.sections.find(s => s.key === key) : null;
+    $("secModalTitle").textContent = sec ? "Блок" : "Новый блок";
+    $("secName").value = sec ? sec.title : "";
+    $("secType").value = sec && sec.fund ? "fund" : sec && sec.income ? "inc" : "out";
+    $("secPayFrom").innerHTML = `<option value="">👤 Из кармана</option>` + P.sections.filter(f => isFundSec(f) && f !== sec)
+      .map(f => `<option value="${esc(f.key)}"${sec && sec.payFrom === f.key ? " selected" : ""}>🏦 ${esc(f.title)}</option>`).join("");
+    secTypeChanged();
+    $("secRec").checked = !!(sec && sec.rec);
+    $("secDel").style.display = sec ? "" : "none";
+    $("secErr").textContent = "";
+    $("secModal").classList.add("on");
+    if (!sec) setTimeout(() => $("secName").focus(), 100);
+  }
+  function secTypeChanged() {
+    const t = $("secType").value;
+    $("secPayWrap").style.display = t === "out" ? "" : "none";
+    $("secFundHint").style.display = t === "fund" ? "" : "none";
+  }
+  function closeSectionModal() { $("secModal").classList.remove("on"); editingSecKey = null; }
+  function saveSection() {
+    const title = $("secName").value.trim();
+    if (!title) { $("secErr").textContent = "Введите название"; return; }
+    let sec = editingSecKey ? P.sections.find(s => s.key === editingSecKey) : null;
+    if (!sec) { sec = { key: "s_" + newId(), title, tasks: [] }; P.sections.push(sec); }
+    sec.title = title;
+    const typ = $("secType").value;
+    if (typ === "fund") { sec.fund = true; sec.income = false; delete sec.payFrom; }
+    else if (typ === "inc") { sec.income = true; delete sec.fund; delete sec.payFrom; }
+    else { sec.income = false; delete sec.fund; const pf = $("secPayFrom").value; if (pf) sec.payFrom = pf; else delete sec.payFrom; }
+    if (typ !== "fund") P.sections.forEach(s => { if (s.payFrom === sec.key) delete s.payFrom; });
+    if ($("secRec").checked) sec.rec = true; else delete sec.rec;
+    persist(); closeSectionModal(); render();
+  }
+  function deleteSection() {
+    const sec = P.sections.find(s => s.key === editingSecKey);
+    if (!sec) return;
+    if (!confirm(`Удалить блок «${sec.title}» и задачи в нём (${sec.tasks.length})?`)) return;
+    P.sections = P.sections.filter(s => s !== sec);
+    P.sections.forEach(s => { if (s.payFrom === sec.key) delete s.payFrom; });
+    persist(); closeSectionModal(); render();
+  }
+
+  /* ===== Задача ===== */
+  const secTag = s => s.fund ? " · кошелёк" : s.income ? " · доход" : Plan.secPayFrom(P, s) ? " · из фонда" : "";
+  function fillSections(selected) {
+    $("tSection").innerHTML = P.sections.map(s => `<option value="${esc(s.key)}"${s.key === selected ? " selected" : ""}>${esc(s.title)}${esc(secTag(s))}</option>`).join("") +
+      `<option value="__new">➕ Новый блок…</option>`;
+  }
+  function syncFrom() {
+    const s = P.sections.find(x => x.key === $("tSection").value);
+    $("tFundWrap").style.display = s && s.fund ? "block" : "none";
+    $("tWhoWrap").style.display = $("tFundDir").value === "in" ? "" : "none";
+  }
+  function pctChanged(v, keep) {
+    if (v != null) $("tPct").value = v;
+    const p = num($("tPct").value), mode = $("tPctBase").value;
+    if (!(p > 0)) { $("tPctHint").textContent = ""; return; }
+    const base = Plan.pctBase(P, mode), amt = Math.round(base * p / 100);
+    if (base > 0) {
+      if (!keep) $("tPlan").value = amt;
+      $("tPctHint").textContent = `${p}% от ${fmt(base)} = ${fmt(amt)}. Сумма пересчитывается сама, если доходы изменятся.`;
+    } else $("tPctHint").textContent = "Доходов пока нет — сумма посчитается, когда они появятся.";
+  }
+  function pctClear() { $("tPct").value = ""; $("tPctHint").textContent = ""; }
+  let tLinks = [];
+  const LINK_ICON = { debt: "🤝 Долг", card: "💳 Карта", credit: "🏛 Кредит", lombard: "🏷 Ломбард", goal: "🎯 Цель", inc: "💵 Доход", salary: "💼 Зарплата" };
+  const linkLabel = l => l.k ? LINK_ICON[l.k] + (l.n ? ": " + esc(l.n) : "") : esc(l.c) + (l.s ? " › " + esc(l.s) : "");
+  function linkRender() {
+    $("tLinks").innerHTML = tLinks.length ? tLinks.map((l, i) => `<span class="pill" style="padding:4px 8px;border:1px solid var(--border);border-radius:12px" onclick="linkDel(${i})">${linkLabel(l)} ✕</span>`).join("") : '<span class="mut">пока нет</span>';
+  }
+  function linkNames(k) {
+    const uniq = a => Array.from(new Set(a.filter(Boolean)));
+    if (k === "debt") return uniq((AppStorage.get("dolgi", []) || []).filter(d => d.napr === "Я должен").map(d => d.kto));
+    if (k === "card") return uniq((AppStorage.get("kartki", []) || []).map(c => c.nazvanie));
+    if (k === "credit") return uniq((AppStorage.get("kredity", []) || []).map(c => c.nazvanie));
+    if (k === "goal") return Object.keys(AppStorage.get("celi", {}) || {});
+    if (k === "inc") { const C = State.getCategories(); return uniq((C && C.income) || []); }
+    return [];
+  }
+  function linkInit() {
+    $("tLinkK").value = "cat";
+    linkKindChanged(); linkRender();
+  }
+  function linkKindChanged() {
+    const k = $("tLinkK").value;
+    if (k === "cat") {
+      const C = State.getCategories(), cats = (C && C.expense) || [];
+      $("tLinkC").innerHTML = cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+      $("tLinkC").style.display = ""; linkCatChanged();
+    } else if (k === "lombard" || k === "salary") {
+      $("tLinkC").style.display = "none"; $("tLinkS").style.display = "none";
+    } else {
+      const names = linkNames(k);
+      $("tLinkC").innerHTML = names.length ? names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("") : `<option value="">нет в «Финансах»</option>`;
+      $("tLinkC").style.display = ""; $("tLinkS").style.display = "none";
+    }
+  }
+  function linkCatChanged() {
+    const C = State.getCategories(), subs = ((C && C.sub && C.sub.expense) || {})[$("tLinkC").value] || [];
+    $("tLinkS").innerHTML = `<option value="">— вся категория —</option>` + subs.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
+    $("tLinkS").style.display = "";
+  }
+  function linkAdd() {
+    const k = $("tLinkK").value;
+    if (k === "cat") {
+      const c = $("tLinkC").value, s = $("tLinkS").value;
+      if (!c) return;
+      if (!tLinks.some(l => !l.k && l.c === c && l.s === s)) tLinks.push({ c, s });
+    } else {
+      const n = k === "lombard" || k === "salary" ? "" : $("tLinkC").value;
+      if (k !== "lombard" && k !== "salary" && !n) return;
+      if (!tLinks.some(l => l.k === k && l.n === n)) tLinks.push({ k, n });
+    }
+    linkRender();
+  }
+  function linkDel(i) { tLinks.splice(i, 1); linkRender(); }
+  function openTaskModal(id, secKey) {
+    editingTaskId = id;
+    const f = id ? findTask(id) : null;
+    if (id && !f) return;
+    $("taskModalTitle").textContent = id ? "Изменить задачу" : "Новая задача";
+    $("tTitle").value = f ? f.task.title : "";
+    $("tNote").value = f ? (f.task.note || "") : "";
+    $("tPlan").value = f ? (f.task.plan || "") : "";
+    fillSections(f ? f.sec.key : (secKey || (P.sections[0] && P.sections[0].key) || "__new"));
+    if (!P.sections.length) $("tSection").value = "__new";
+    $("tFundDir").value = f ? taskKind(f.task) : "in";
+    $("tWho").value = f && f.task.who === "other" ? "other" : "me";
+    $("tPct").value = f && f.task.pct > 0 ? f.task.pct : "";
+    $("tPctBase").value = f && f.task.pctBase === "fact" ? "fact" : "plan";
+    pctChanged(null, true);
+    tLinks = f && Array.isArray(f.task.link) ? Plan.linksOf(f.task) : [];
+    linkInit();
+    $("tLinkBox").open = tLinks.length > 0;
+    syncFrom();
+    $("tDel").style.display = id ? "" : "none";
+    $("tErr").textContent = "";
+    $("tMore").open = !!(f && f.task.note);
+    $("taskModal").classList.add("on");
+    if (!id) setTimeout(() => $("tTitle").focus(), 100);
+  }
+  function closeTaskModal() { $("taskModal").classList.remove("on"); editingTaskId = null; }
+  function saveTask() {
+    const title = $("tTitle").value.trim();
+    if (!title) { $("tErr").textContent = "Введите название"; return; }
+    const f = editingTaskId ? findTask(editingTaskId) : null;
+    if (editingTaskId && !f) { closeTaskModal(); return; }
+    const plan = Math.max(0, Math.round(num($("tPlan").value)));
+    let sec = P.sections.find(s => s.key === $("tSection").value);
+    if (!sec) {
+      const nm = prompt("Название нового блока:", "Мой блок");
+      if (nm === null) return;
+      sec = { key: "s_" + newId(), title: nm.trim() || "Мой блок", income: false, tasks: [] };
+      P.sections.push(sec);
+    }
+    const pct = Math.max(0, num($("tPct").value)), pb = $("tPctBase").value;
+    const kind = sec.fund ? ($("tFundDir").value === "out" ? "out" : "in") : "";
+    let t;
+    if (f) {
+      const base = { title, note: $("tNote").value.trim(), plan };
+      if (f.sec !== sec) { f.sec.tasks.splice(f.idx, 1); t = { ...f.task, ...base }; sec.tasks.push(t); }
+      else { t = f.task; Object.assign(t, base); }
+    } else { t = { id: newId(), done: false, title, note: $("tNote").value.trim(), plan }; sec.tasks.push(t); }
+    if (tLinks.length) t.link = tLinks.map(l => l.k ? { k: l.k, n: l.n || "" } : { c: l.c, s: l.s || "" }); else delete t.link;
+    if (kind) t.kind = kind; else delete t.kind;
+    if (kind === "in" && $("tWho").value === "other") t.who = "other"; else delete t.who;
+    if (pct > 0) { t.pct = pct; if (pb === "fact") t.pctBase = "fact"; else delete t.pctBase; }
+    else { delete t.pct; delete t.pctBase; }
+    persist(); closeTaskModal(); render();
+  }
+  function deleteTask() {
+    const f = editingTaskId ? findTask(editingTaskId) : null;
+    if (!f || !confirm(`Удалить «${f.task.title}»?`)) return;
+    f.sec.tasks.splice(f.idx, 1);
+    persist(); closeTaskModal(); render();
+  }
+
+  /* ===== Месяцы ===== */
+  // Если наступил новый месяц, а плана на него нет — создаём по настройке (перенос или чистый лист)
+  function ensureRollover() {
+    const cur = curYm();
+    if (plans[cur]) return false;
+    plans[cur] = Plan.buildMonth(plans, cur, startMode(), newId);
+    return true;
+  }
+  function createMonth(ym, carry) {
+    if (!plans[ym]) { plans[ym] = Plan.buildMonth(plans, ym, carry, newId); saveAll(); }
+    viewYm = ym; render();
+  }
+  function shiftMonth(dir) {
+    snd("flip");
+    const target = addMonth(viewYm, dir);
+    if (plans[target]) { viewYm = target; render(); window.scrollTo(0, 0); return; }
+    if (dir > 0) { if (startMode() === "clean") createMonth(target, "clean"); else askCreate(target); return; }
+    const earlier = Object.keys(plans).filter(k => k < viewYm).sort().pop();
+    if (earlier) { viewYm = earlier; render(); window.scrollTo(0, 0); }
+    else Notify.show("Раньше месяцев нет");
+  }
+  function goCurrent() { viewYm = curYm(); render(); window.scrollTo(0, 0); }
+  function openMonths() {
+    const cur = curYm();
+    $("monthsList").innerHTML = Object.keys(plans).sort().reverse().map(k => {
+      const st = Plan.stats(plans[k]);
+      const tag = k === cur ? "текущий" : k < cur ? "история" : "впереди";
+      return `<div class="mrow ${k === viewYm ? "on" : ""}" data-ym="${esc(k)}" onclick="openMonth(this.dataset.ym)">
+        <div><b>${esc(monthLabel(k))}</b><div class="hint">${tag} · выполнено ${st.d} из ${st.n}</div></div>
+        <div class="mrow-r">${fmt(st.f)} / ${fmt(st.p)}${k !== cur ? `<button class="mdel" onclick="event.stopPropagation();deleteMonth(this.closest('[data-ym]').dataset.ym)">🗑</button>` : ""}</div></div>`;
+    }).join("");
+    $("monthsModal").classList.add("on");
+  }
+  function closeMonths() { $("monthsModal").classList.remove("on"); }
+  function openMonth(k) { viewYm = k; closeMonths(); render(); window.scrollTo(0, 0); }
+  function createNext() { askCreate(addMonth(Object.keys(plans).sort().pop() || curYm(), 1)); }
+  let pendingYm = null;
+  function askCreate(ym) { pendingYm = ym; $("createTitle").textContent = `Создать «${monthLabel(ym)}»`; $("createModal").classList.add("on"); }
+  function closeCreate() { $("createModal").classList.remove("on"); pendingYm = null; }
+  function doCreate(carry) { const ym = pendingYm; closeCreate(); closeMonths(); if (ym) createMonth(ym, carry); }
+  function deleteMonth(k) {
+    if (k === curYm()) { snd("err"); alert("Текущий месяц удалить нельзя. Можно удалить его задачи."); return; }
+    if (!confirm(`Удалить «${monthLabel(k)}» со всеми делами?\nЭто нельзя отменить.`)) return;
+    delete plans[k]; saveAll();
+    if (viewYm === k) viewYm = curYm();
+    openMonths(); render();
+  }
+
+  /* ===== Настройки ===== */
+  function openSettings() {
+    $("sGoal").value = P.goal || "";
+    $("sCheck").value = P.checkpoint || "";
+    $("sErr").textContent = "";
+    const cfg = AppStorage.get("plan_cfg", {}) || {};
+    $("cfgClean").checked = !!cfg.cleanStart;
+    $("cfgKm").value = cfg.scKm != null ? cfg.scKm : "";
+    $("cfgDays").value = cfg.scDays != null ? cfg.scDays : "";
+    $("setModal").classList.add("on");
+  }
+  function closeSettings() { $("setModal").classList.remove("on"); }
+  function saveSettings() {
+    const cfg = {}, km = $("cfgKm").value.trim(), dd = $("cfgDays").value.trim();
+    if ($("cfgClean").checked) cfg.cleanStart = true;
+    if (km !== "") cfg.scKm = Math.max(0, +km || 0);
+    if (dd !== "") cfg.scDays = Math.max(0, +dd || 0);
+    AppStorage.set("plan_cfg", cfg);
+    P.goal = $("sGoal").value; P.checkpoint = $("sCheck").value;
+    persist(); closeSettings(); render();
+  }
+
+  ["taskModal", "secModal", "setModal", "monthsModal", "createModal"].forEach(id =>
+    $(id).addEventListener("click", e => { if (e.target.id === id) $(id).classList.remove("on"); }));
+
+  function refresh() { plans = loadAll(); if (ensureRollover()) saveAll(); render(); }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+  window.addEventListener("pageshow", e => { if (e.persisted) refresh(); });
+
+  ensureRollover();
+  saveAll();
+  viewYm = curYm();
+  render();
+</script>
+</body>
+</html>
