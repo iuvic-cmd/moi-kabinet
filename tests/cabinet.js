@@ -1,0 +1,83 @@
+// Проверки разделов «Мой кабинет»
+const assert = require("assert");
+const { load } = require("./env");
+let ok = 0, fail = 0;
+const test = (name, fn) => { try { fn(); ok++; console.log("  ✓ " + name); } catch (e) { fail++; console.log("  ✗ " + name + "\n    " + e.message); } };
+const env = () => { const e = load(); e.run(`State.setWallets({"Наличные":1000,"Карта":5000})`); return e; };
+const json = (e, code) => JSON.parse(e.run(`JSON.stringify(${code})`));
+
+test("кредитный лимит не входит в активы, долг вычитается", () => {
+    const e = env(); e.run(`AppStorage.set("kartki",[{id:1,nazvanie:"К",limit:20000,dolg:1500,den:10}])`);
+    const n = json(e, "Cab.netWorth()");
+    assert.strictEqual(n.assets, 6000); assert.strictEqual(n.debtTotal, 1500); assert.strictEqual(n.net, 4500);
+});
+test("перевод с комиссией: в расходы идёт только комиссия", () => {
+    const e = env(); e.run(`FinanceAPI.transferFull({fromWallet:"Карта",toWallet:"Наличные",amount:1000,fee:10})`);
+    assert.deepStrictEqual(json(e, "State.getWallets()"), { "Наличные": 2000, "Карта": 3990 });
+    const r = json(e, `Cab.report("2026-12-01","2026-12-31")`);
+    assert.strictEqual(r.income, 0); assert.strictEqual(r.expense, 10);
+});
+test("обязательство не создаёт расход до подтверждения; оплата переносит срок", () => {
+    const e = env(); e.run(`Cab.save("cab_oblig",{id:"a",name:"Аренда",amount:500,wallet:"Карта",category:"Жильё",next:"2026-01-31",freq:"month",anchor:31})`);
+    e.run("Cab.events(30)"); assert.strictEqual(e.run("State.getOps().length"), 0);
+    e.run(`Cab.payObligation("a",{wallet:"Карта",amount:500})`);
+    assert.strictEqual(e.run("State.getOps().length"), 1);
+    assert.strictEqual(e.run(`Cab.find("cab_oblig","a").next`), "2026-02-28");
+    assert.strictEqual(e.run(`Cab.nextDate("2026-02-28","month",31)`), "2026-03-31");
+});
+test("инвестиция — не доход и не расход; капитал не меняется; отмена возвращает", () => {
+    const e = env(); e.run(`Cab.save("cab_invest",{id:"i",name:"ETF",cur:"MDL",cost:0,value:""})`);
+    e.run(`Cab.investMove("i",{type:"Пополнение",amount:2000,wallet:"Карта"})`);
+    assert.strictEqual(e.run("Cab.netWorth().net"), 6000);
+    assert.strictEqual(json(e, `Cab.report("2026-12-01","2026-12-31")`).expense, 0);
+    assert.strictEqual(e.run("Integrity.check().issues.filter(i=>i.code==='wallet'&&/Карта/.test(i.title)).length"), 1); // стартовый остаток задан без операции
+    e.run("FinanceAPI.undo(1)");
+    assert.strictEqual(e.run(`State.getWallets()["Карта"]`), 5000);
+    assert.strictEqual(e.run(`Cab.find("cab_invest","i").moves.length`), 0);
+});
+test("импорт: разбор, дубликаты, только история не меняет остаток", () => {
+    const e = env();
+    e.run(`var rows = Cab.parseCsv('Дата;Сумма;Описание\\n05.12.2026;-1 234,50;"Маркет; центр"\\n06.12.2026;300;Возврат')`);
+    e.run(`var it = Cab.prepareImport(rows.slice(1),{date:0,amount:1,note:2},{wallet:"Карта",category:"Прочее",incomeCategory:"Прочее"})`);
+    assert.deepStrictEqual(json(e, "it.map(x=>[x.date,x.tip,x.amount])"), [["2026-12-05", "Трата", 1234.5], ["2026-12-06", "Доход", 300]]);
+    e.run(`var b = FinanceAPI.importOps(it,{wallet:"Карта",affect:false})`);
+    assert.strictEqual(e.run(`State.getWallets()["Карта"]`), 5000);
+    assert.strictEqual(e.run(`Cab.prepareImport(rows.slice(1),{date:0,amount:1,note:2},{wallet:"Карта"}).filter(x=>x.dup).length`), 2);
+    e.run("FinanceAPI.undo(1)"); assert.strictEqual(e.run(`State.getWallets()["Карта"]`), 5000);
+    e.run("FinanceAPI.undoImport(b)"); assert.strictEqual(e.run("State.getOps().length"), 0);
+});
+test("импорт с изменением остатка и его отмена", () => {
+    const e = env(); e.run(`var b = FinanceAPI.importOps([{date:"2026-12-05",tip:"Трата",amount:100,category:"Прочее"}],{wallet:"Карта",affect:true})`);
+    assert.strictEqual(e.run(`State.getWallets()["Карта"]`), 4900);
+    e.run("FinanceAPI.undoImport(b)"); assert.strictEqual(e.run(`State.getWallets()["Карта"]`), 5000);
+});
+test("CSV не даёт формулы; неверные даты отклоняются", () => {
+    const e = env();
+    assert.ok(e.run(`Cab.toCsv([["=1+1",-5]])`).includes("'=1+1;-5"));
+    assert.strictEqual(e.run(`Cab.importDate("31.02.2026")`), "");
+    assert.strictEqual(e.run(`Cab.importAmount("1.234,56")`), 1234.56);
+});
+test("дата создания, изменения и журнал правок операции", () => {
+    const e = env(); e.run(`FinanceAPI.spend({wallet:"Карта",amount:10,category:"Прочее"})`);
+    assert.ok(e.run("State.getOps()[0].created"));
+    e.run(`FinanceAPI.opEdit({id:1,category:"Прочее",amount:20,wallet:"Карта",date:"2026-12-01"})`);
+    assert.ok(e.run("State.getOps()[0].updated"));
+    e.run("FinanceAPI.undo(1)");
+    assert.deepStrictEqual(json(e, "State.getAudit().map(a=>a.act)"), ["изменена", "удалена"]);
+});
+test("цели: прогресс и платёж в месяц; работа: часы через полночь", () => {
+    const e = env(); e.run(`Cab.goalAdd({name:"Отпуск",target:1200,cur:"EUR",current:300,end:"2027-03-01"})`);
+    const g = json(e, "Cab.goals()[0]"); assert.strictEqual(g.pct, 25); assert.strictEqual(g.perMonth, 300);
+    assert.strictEqual(e.run(`Cab.hoursBetween("22:00","02:30")`), 4.5);
+});
+test("переводы из выгрузки не импортируются как доход", () => {
+    const e = env();
+    const r = json(e, `Cab.prepareImport([["2026-12-01","Перевод","100"],["2026-12-01","Долг","5"],["2026-12-01","Трата","7"]],{date:0,type:1,amount:2},{wallet:"Карта"})`);
+    assert.deepStrictEqual(r.map(x => !!x.error), [true, true, false]);
+});
+test("JSON-копия старого «Учёта» открывается в новой версии", () => {
+    const e = env();
+    assert.deepStrictEqual(json(e, `Object.keys(Backup.parse('{"uchot.v2.wallets":{"A":1}}').data)`), ["cabinet.v1.wallets"]);
+});
+console.log(`\n${ok} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);
