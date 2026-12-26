@@ -79,5 +79,27 @@ test("JSON-копия старого «Учёта» открывается в н
     const e = env();
     assert.deepStrictEqual(json(e, `Object.keys(Backup.parse('{"uchot.v2.wallets":{"A":1}}').data)`), ["cabinet.v1.wallets"]);
 });
+test("скутер: сроки попадают в события и свободные деньги", () => {
+    const e = env();
+    e.run(`State.setScooter({startKm:1000,currentKm:2900}); State.setComponent("oil",{lastKm:1000,history:[{date:"2026-10-01",km:1000,cost:200}]});
+        State.setOfficial("insurance",{nextDate:"2026-12-20",cost:900,history:[]})`);
+    const ev = json(e, `Cab.events(30).filter(x=>x.link.startsWith("cash.html")).map(x=>[x.link,x.date,x.pay,x.overdue])`);
+    assert.deepStrictEqual(ev, [["cash.html#acc_oil", "2026-12-01", false, false], ["cash.html#acc_off_insurance", "2026-12-20", true, false]]);
+    assert.strictEqual(e.run("Cab.freeMoney().due"), 900);
+    assert.strictEqual(e.run("State.getOps().length"), 0);
+});
+test("работа берёт топливо и пробег из «Скутера» без двойного счёта", () => {
+    const e = env();
+    e.run(`State.setFuel([{id:"f",date:"2026-12-01",total:100,liters:4}]); State.setMileageLog([{id:"m",date:"2026-12-01",trip:50,km:50}]);
+        Cab.save("cab_work",{date:"2026-12-01",source:"Курьер",fuelCost:100,fuelL:4,km:50,expenses:10});
+        Cab.save("cab_work",{date:"2026-12-02",source:"Курьер",fuelCost:30,km:20});
+        FinanceAPI.spend({wallet:"Карта",amount:25,category:"Скутер: Мойка",addCategory:true})`);
+    const s = json(e, `Cab.workStats("2026-12-01","2026-12-31")`);
+    assert.deepStrictEqual([s.fuelCost, s.fuelL, s.km, s.costs], [130, 4, 70, 165]);
+});
+test("срочные платежи смены включают обязательства кабинета", () => {
+    const e = env(); e.run(`Cab.save("cab_oblig",{name:"Интернет",amount:200,wallet:"Карта",next:"2026-12-03"}); Cab.save("cab_oblig",{name:"Потом",amount:1,wallet:"Карта",next:"2026-12-20"})`);
+    assert.deepStrictEqual(json(e, "Cab.dueNow().map(x=>x.title)"), ["Интернет"]);
+});
 console.log(`\n${ok} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
