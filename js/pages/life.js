@@ -7,16 +7,18 @@
     const photoField = { k: "file", label: "Фото или документ (PDF, JPG, PNG)", type: "file" };
 
     /* ---------- Ещё ---------- */
-    P.add("more", el => {
-        const g = (title, items) => P.card(title, items.map(([i, t, h]) => `<a class="row" href="${h}"><span>${i} ${t}</span><b>›</b></a>`).join(""));
-        el.innerHTML = P.head("Ещё", "Все разделы") +
-            g("Деньги", [["🕘", "История операций", "#history"], ["👛", "Счета и наличные", "#accounts"], ["💳", "Кредиты и долги", "#credits"], ["🧾", "Обязательства", "#oblig"], ["🏠", "Коммуналка", "#utility"],
-                ["💰", "Бюджет", "budget-year.html"], ["📈", "Инвестиции", "#invest"], ["📊", "Аналитика", "#analytics"]]) +
-            g("Курьер", [["🏠", "Смена сегодня", "today.html"], ["📦", "График смен и зарплата", "index.html"], ["🛵", "Скутер", "cash.html"], ["💼", "Статистика работы", "#work"], ["📈", "Отчёты по месяцам и году", "stats.html"]]) +
-            g("Жизнь", [["🚗", "Транспорт", "#auto"], ["❤️", "Здоровье и привычки", "#health"],
-                ["🧰", "Покупки и имущество", "#property"], ["📋", "План месяца", "plan.html"], ["🗂", "Документы", "#docs"]]) +
-            g("Система", [["⇅", "Импорт и экспорт", "#data"], ["🔐", "Безопасность и копии", "#security"], ["⚙️", "Настройки", "settings.html"]]);
-    });
+    // Разделы нижнего меню: Курьер, Финансы, Жизнь, Система
+    const HUBS = {
+        courier: ["Курьер", [["📦", "График смен и зарплата", "index.html"], ["🛵", "Скутер", "cash.html"], ["💼", "Статистика работы", "#work"], ["📈", "Отчёты по месяцам и году", "stats.html"]]],
+        money: ["Финансы", [["💼", "Операции, ломбард, бюджет месяца", "fin.html"], ["🕘", "История операций", "#history"], ["👛", "Счета и наличные", "#accounts"], ["💳", "Кредиты и долги", "#credits"], ["🧾", "Обязательства", "#oblig"], ["🏠", "Коммуналка", "#utility"],
+            ["💰", "Бюджет", "budget-year.html"], ["📈", "Инвестиции", "#invest"], ["📊", "Аналитика", "#analytics"]]],
+        life: ["Жизнь", [["📅", "Календарь и задачи", "#calendar"], ["🎯", "Цели", "#goals"], ["📋", "План месяца", "plan.html"], ["🚗", "Транспорт", "#auto"], ["❤️", "Здоровье и привычки", "#health"], ["🧰", "Покупки и имущество", "#property"], ["🗂", "Документы", "#docs"]]],
+        more: ["Система", [["⇅", "Импорт и экспорт", "#data"], ["🔐", "Безопасность и копии", "#security"], ["⚙️", "Настройки", "settings.html"]]]
+    };
+    Object.keys(HUBS).forEach(key => P.add(key, el => {
+        const [title, items] = HUBS[key];
+        el.innerHTML = P.head(title, "") + P.card("", items.map(([i, t, h]) => `<a class="row" href="${h}"><span>${i} ${t}</span><b>›</b></a>`).join(""));
+    }));
 
     /* ---------- Календарь и задачи ---------- */
     let month = today().slice(0, 7), sel = today(), filter = "open";
@@ -102,7 +104,7 @@
         const orders = d => num(days[d].night) + num(days[d].ap);
         const income = () => main.filter(d => num(days[d].total)).map(d => line(P.date(d), M(num(days[d].total)), orders(d) + " зак.")).join("") +
             other.filter(x => num(x.income)).map(x => line(P.date(x.date), M(x.income), x.source)).join("") + tips();
-        const tips = () => logs.filter(x => num(x.tips)).map(x => line(P.date(x.date), M(x.tips), "чаевые и бонусы")).join("");
+        const tips = () => Cab.tipsList(from, to).sort((a, b) => b.date.localeCompare(a.date)).map(x => line(P.date(x.date), M(x.amount), "чаевые · " + x.from)).join("");
         const ops = State.getOps().map(Calc.normOp).filter(o => o && o.kind === "expense" && inR(o.date));
         const fuels = State.getFuel().filter(f => inR(String(f.date)));
         const fuelDates = new Set(fuels.map(f => String(f.date))), fuelOps = ops.filter(o => /Топливо/.test(o.cat || ""));
