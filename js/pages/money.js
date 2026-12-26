@@ -291,14 +291,25 @@
             { k: "vid", label: "Вид", type: "select", value: k.vid, opts: ["Потребительский", "Автокредит", "Рассрочка", "Другой заём"] },
             { k: "summa", label: "Первоначальная сумма", type: "number", value: k.summa }, { k: "ostatok", label: "Остаток долга, лей", type: "number", value: k.ostatok },
             { k: "stavka", label: "Ставка, % годовых", type: "number", value: k.stavka }, { k: "plat", label: "Ежемесячный платёж", type: "number", value: k.plat },
-            { k: "den", label: "День платежа (1–31)", type: "number", value: k.den }, { k: "end", label: "Срок окончания", type: "date", value: k.end }
+            { k: "den", label: "День платежа (1–31)", type: "number", value: k.den }, { k: "end", label: "Срок окончания", type: "date", value: k.end },
+            ...(k.zachisleno ? [] : [{ k: "wallet", label: "Зачислить деньги кредита на счёт (один раз)", type: "select", opts: [["", "— не зачислять —"], ...P.wallets("MDL")] }]),
+            { k: "first", label: "Дата первого платежа (если ещё впереди)", type: "date" }
         ], v => {
             const rec = { vid: v.vid, summa: UI.r2(num(v.summa)), ostatok: UI.r2(num(v.ostatok)), stavka: num(v.stavka), plat: UI.r2(num(v.plat)), den: Math.round(num(v.den)), end: v.end };
             if (!(rec.plat > 0) || rec.ostatok < 0 || !(rec.den >= 1 && rec.den <= 31)) throw new Error("Проверьте остаток, платёж и день");
+            const a = Cab.list("kredity"), name = isNew ? v.nazvanie : k.nazvanie;
+            if (!name) throw new Error("Укажите название");
+            // Месяцы до первого платежа считаются закрытыми
+            const fm = (v.first || "").slice(0, 7);
+            if (fm > today().slice(0, 7)) rec.posl = D.shift(fm + "-01", -1).slice(0, 7);
+            // Деньги кредита — не доход: записываем корректировкой баланса
+            if (v.wallet) {
+                if (!(rec.summa > 0)) throw new Error("Укажите первоначальную сумму");
+                FinanceAPI.adjust({ wallet: v.wallet, actual: UI.r2(State.getWallets()[v.wallet] + rec.summa), note: "Выдача кредита: " + name });
+                rec.zachisleno = true;
+            }
             if (!isNew) return patch("kredity", k.id, rec);
-            const a = Cab.list("kredity");
-            if (!v.nazvanie) throw new Error("Укажите название");
-            AppStorage.set("kredity", a.concat(Object.assign(rec, { id: Math.max(0, ...a.map(x => x.id || 0)) + 1, nazvanie: v.nazvanie, posl: "" })));
+            AppStorage.set("kredity", a.concat(Object.assign(rec, { id: Math.max(0, ...a.map(x => x.id || 0)) + 1, nazvanie: name, posl: rec.posl || "" })));
         });
     }
     P.add("credits", el => {
@@ -312,7 +323,8 @@
                 ["💸 Внести платёж", () => payForm("Платёж: " + k.nazvanie, k.plat, "MDL", v => FinanceAPI.payCredit(Object.assign({ creditId: k.id }, v))), "pri"],
                 ["✏️ Изменить", () => loanForm(k)],
                 ["🗓 График платежей", () => P.menu("График: " + k.nazvanie, schedule(k).map(s => [`${P.date(s.date)} · ${fmt(s.pay)} (%: ${fmt(s.pr)}) → остаток ${fmt(s.rest)}`, () => {}]))],
-                ["📜 История погашений", () => P.menu("История: " + k.nazvanie, history(o => o.tip === "Кредит" && o.cid === k.id))]]));
+                ["📜 История погашений", () => P.menu("История: " + k.nazvanie, history(o => o.tip === "Кредит" && o.cid === k.id))],
+                P.remove("kredity", k.id, "кредит «" + k.nazvanie + "»")]));
         const debtRow = d => P.row(d.kto, `с ${P.date(d.data)}${due[d.id] ? " · вернуть до " + P.date(due[d.id]) : ""} · из ${fmt(d.summa)}`, fmt(d.ostatok) + " " + (P.SIGN[d.val || "MDL"]),
             () => P.menu(d.kto, [
                 ["💸 Записать погашение", () => payForm("Погашение: " + d.kto, d.ostatok, d.val || "MDL", v => FinanceAPI.debtPay(Object.assign({ debtId: d.id }, v))), "pri"],
