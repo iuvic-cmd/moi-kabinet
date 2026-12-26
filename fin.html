@@ -42,11 +42,11 @@ label{font-size:13px;color:var(--text-dim);display:block;margin-top:6px}
 <button class="fab" onclick="sheet('Трата')">＋</button>
 <nav class="tabbar"><div class="in">
   <a href="app.html#home"><span>🏠</span>Главная</a>
-  <a href="app.html#courier"><span>🛵</span>Курьер</a>
-  <a href="app.html#money" class="active"><span>💼</span>Финансы</a>
+  <a href="index.html"><span>🛵</span>Курьер</a>
+  <a href="fin.html" class="active"><span>💼</span>Финансы</a>
   <a href="app.html#life"><span>🌿</span>Жизнь</a>
   <a href="today.html"><span>⏱️</span>Сегодня</a>
-  <a href="app.html#more"><span>⚙️</span>Система</a>
+  <a href="settings.html"><span>⚙️</span>Система</a>
 </div></nav>
 <div id="ov"><div id="sh"></div></div>
 
@@ -238,7 +238,8 @@ function home(){
   return head()+
   `<div class="card"><h2>Всего в кошельках <a onclick="go('wal')">Кошельки →</a></h2><div class="big">${fmt(tot)} лей</div>${S.kartki.length?(()=>{const cd=r2(S.kartki.reduce((a,c)=>a+(+c.dolg||0),0));return `<div class="mut">Долг по кредиткам <b class="r">−${fmt(cd)}</b> · с учётом долга <b class="${tot-cd<0?"r":""}">${tot-cd<0?"−":""}${fmt(Math.abs(tot-cd))}</b></div>`})():""}<div class="row" style="margin-top:8px;cursor:default"><span>Доходы за месяц</span><b class="g">+${fmt(inc)}</b></div><div class="row" style="cursor:default;padding-bottom:0"><span>Траты за месяц</span><b class="r">−${fmt(sp)}</b></div></div>
   <div class="card"><h2>Кошельки <a onclick="go('wal')">Изменить →</a></h2>${ws.map(w=>`<div class="row" onclick="go('wal')"><span>${esc(w)} <span class="mut">${esc(cur(w))}</span></span><b>${fmt(S.kohelki[w])} ${esc(sym(w))}</b></div>`).join("")}<button class="bt" style="margin-top:8px" onclick="openWH(-1)">📜 История кошелька</button></div>
-  <div class="card"><h2>Последние операции <a onclick="go('hist')">Все →</a></h2>${last}<button class="bt pri" style="margin-top:10px" onclick="go('hist')">🕘 Вся история</button></div>`}
+  <div class="card"><h2>Последние операции <a onclick="go('hist')">Все →</a></h2>${last}<button class="bt pri" style="margin-top:10px" onclick="go('hist')">🕘 Вся история</button></div>
+  <details class="card"><summary style="cursor:pointer;font-weight:700;min-height:28px">🗂 Все разделы финансов</summary>${[["💳","Кредиты и долги","app.html#credits"],["🧾","Обязательства","app.html#oblig"],["🏠","Коммуналка","app.html#utility"],["💰","Бюджет","budget-year.html"],["📈","Инвестиции","app.html#invest"],["📊","Аналитика","app.html#analytics"],["👛","Счета и наличные","app.html#accounts"],["🕘","История с фильтрами","app.html#history"]].map(([i,t,h])=>`<div class="row" onclick="location.href='${h}'"><span>${i} ${t}</span><b>›</b></div>`).join("")}</details>`}
 
 /* ---- история ---- */
 function hist(){
