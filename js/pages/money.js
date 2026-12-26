@@ -99,36 +99,66 @@
                 `одометр ${fmt(s.odo)} км · за 7 дней ${fmt(s.week)} км${s.due.length ? " · требует внимания: " + s.due.length : ""}`, "›") : ""),
             '<a href="today.html">Открыть</a>');
     }
+    const sumLine = (name, sum, sub) => P.row(name, sub || "", M(sum));
+    const sumHead = (name, text) => `<div class="row"><b>${esc(name)}</b><b>${esc(text)}</b></div>`;
+    function opsLines(kind, from, to) {
+        const a = State.getOps().map(o => ({ o, n: Calc.normOp(o) })).filter(x => x.n && x.n.kind === kind && x.n.date >= from && x.n.date <= to)
+            .sort((x, y) => y.n.date.localeCompare(x.n.date));
+        if (!a.length) return "";
+        const cats = {};
+        a.forEach(x => { const c = x.n.cat || "Без категории"; cats[c] = (cats[c] || 0) + Math.abs(x.n.amount); });
+        return "<p><b>По категориям</b></p>" + Object.keys(cats).sort((x, y) => cats[y] - cats[x]).map(c => sumLine(c, cats[c])).join("") +
+            "<p><b>Все операции</b></p>" + a.map(x => sumLine(x.n.cat || "Без категории", Math.abs(x.n.amount), [P.date(x.n.date), x.o.koshel, x.o.zametka].filter(Boolean).join(" · "))).join("");
+    }
+    function debtLines() {
+        const L = k => Cab.list(k) || [];
+        return L("kartki").filter(c => c.dolg > 0).map(c => sumLine("Карта " + c.nazvanie, c.dolg)).join("") +
+            L("kredity").filter(k => k.ostatok > 0).map(k => sumLine(k.nazvanie, k.ostatok, "Кредит")).join("") +
+            L("lombard").filter(b => b.ostatok > 0).map(b => sumLine(b.nazvanie || b.name || "Залог", b.ostatok, "Ломбард")).join("") +
+            L("dolgi").filter(d => d.ostatok > 0 && d.napr === "Я должен").map(d => sumLine(d.kto, Cab.toMdl(d.ostatok, d.val), "Долг")).join("");
+    }
+    function sheet(title, text, html) {
+        P.form(title + ": " + text, [], null);
+        document.getElementById("fx").innerHTML = html || '<div class="mut">Записей нет</div>';
+    }
+    function explainReport(title, text, r, from, to) {
+        const head = (name, v) => sumHead(name, M(v));
+        const assets = () => Cab.list("cab_invest").map(a => { const x = Cab.investStats(a); return sumLine(a.name, x.profit, `вложено ${fmt(x.invested)} · стоимость ${fmt(x.value)} · доход ${fmt(x.income)}`); }).join("");
+        const body = {
+            "Доходы": () => opsLines("income", from, to),
+            "Расходы": () => opsLines("expense", from, to),
+            "Денежный поток": () => head("Доходы", r.income) + head("Минус расходы", r.expense),
+            "Чистый капитал (сейчас)": () => { const n = Cab.netWorth(); return head("Деньги на счетах", n.money) + head("Накоплено на цели", n.goals) + head("Инвестиции", n.invest) + head("Имущество", n.property) + head("Должны мне", n.owedToMe) + head("Минус задолженность", n.debtTotal) + debtLines(); },
+            "Задолженность": debtLines,
+            "Нагрузка по долгам": () => `<div class="mut">Платежи по кредитам и картам в месяц ÷ средний доход за 3 прошлых месяца. Ломбард и личные долги не входят.</div>` +
+                head("Платежи в месяц", r.debtPay) +
+                Cab.list("kredity").filter(k => k.ostatok > 0).map(k => sumLine(k.nazvanie, k.plat)).join("") +
+                Cab.list("kartki").filter(c => c.dolg > 0).map(c => sumLine("Карта " + c.nazvanie, c.min, "минимальный платёж")).join("") +
+                (r.load ? head("Средний доход (примерно)", Math.round(r.debtPay / r.load * 100)) : ""),
+            "Прибыль активов": assets,
+            "Доходность активов": assets
+        };
+        sheet(title, text, body[title]());
+    }
     // Расшифровка плитки: из чего сложилась сумма
     function explain(title) {
         const M = P.money, ws = State.getWallets(), n = Cab.netWorth(), ym = today().slice(0, 7), end = Cab.dayIn(ym, 31);
         const L = k => Cab.list(k) || [];
         const line = (name, sum, sub) => P.row(name, sub || "", M(sum));
-        const head = (name, sum) => `<div class="row"><b>${esc(name)}</b><b>${esc(M(sum))}</b></div>`;
+        const head = (name, sum) => sumHead(name, M(sum));
         const wallets = test => Object.keys(ws).filter(w => test(Cab.accMeta(w).type)).map(w => {
             const c = Cab.walletCur(w);
             return line(w, Cab.toMdl(ws[w], c), Cab.accMeta(w).type + (c === "MDL" ? "" : " · " + fmt(ws[w]) + " " + P.sign(w)));
         }).join("");
         const due = () => Cab.events(62).filter(e => e.pay && e.date <= end).map(e => line(e.title, e.amount, e.kind + " · " + P.date(e.date) + (e.overdue ? " · просрочено" : ""))).join("");
-        const ops = kind => {
-            const a = State.getOps().map(o => ({ o, n: Calc.normOp(o) })).filter(x => x.n && x.n.kind === kind && x.n.date >= ym + "-01" && x.n.date <= end)
-                .sort((x, y) => y.n.date.localeCompare(x.n.date));
-            const cats = {};
-            a.forEach(x => { const c = x.n.cat || "Без категории"; cats[c] = (cats[c] || 0) + Math.abs(x.n.amount); });
-            return "<p><b>По категориям</b></p>" + Object.keys(cats).sort((x, y) => cats[y] - cats[x]).map(c => line(c, cats[c])).join("") +
-                "<p><b>Все операции</b></p>" + a.map(x => line(x.n.cat || "Без категории", Math.abs(x.n.amount), [P.date(x.n.date), x.o.koshel, x.o.zametka].filter(Boolean).join(" · "))).join("");
-        };
-        const debts = () => L("kartki").filter(c => c.dolg > 0).map(c => line("Карта " + c.nazvanie, c.dolg)).join("") +
-            L("kredity").filter(k => k.ostatok > 0).map(k => line(k.nazvanie, k.ostatok, "Кредит")).join("") +
-            L("lombard").filter(b => b.ostatok > 0).map(b => line(b.nazvanie || b.name || "Залог", b.ostatok, "Ломбард")).join("") +
-            L("dolgi").filter(d => d.ostatok > 0 && d.napr === "Я должен").map(d => line(d.kto, Cab.toMdl(d.ostatok, d.val), "Долг")).join("");
+        const ops = kind => opsLines(kind, ym + "-01", end);
         const body = {
             "Денежные средства": () => wallets(() => true),
             "Свободные деньги": () => { const f = Cab.freeMoney(); return head("На счетах (без сберегательных)", f.liquid) + wallets(t => t !== "Сберегательный счёт") + head("Минус к оплате до конца месяца", f.due) + due(); },
             "Наличные": () => wallets(t => t === "Наличные"),
             "Банковские счета": () => wallets(t => t !== "Наличные" && t !== "Дебетовая карта"),
             "Карты": () => wallets(t => t === "Дебетовая карта"),
-            "Задолженность": debts,
+            "Задолженность": debtLines,
             "Доходы за месяц": () => ops("income"),
             "Расходы за месяц": () => ops("expense"),
             "Активы": () => head("Деньги на счетах", n.money) + head("Накоплено на цели", n.goals) + head("Инвестиции", n.invest) + head("Имущество", n.property) + head("Должны мне", n.owedToMe),
@@ -411,14 +441,15 @@
         const [from, to] = Cab.period(per.kind, "", per.from, per.to), r = Cab.report(from, to), max = r.cats.length ? r.cats[0][1] : 1;
         const hist = Cab.list("cab_nw").filter(x => x.d >= from && x.d <= to);
         const months = Object.entries(r.months).sort();
+        const tile = (label, value, cls) => P.stat(label, value, cls, () => explainReport(label, value, r, from, to));
         el.innerHTML = P.head("Аналитика", `${P.date(from)} — ${P.date(to)}`, "more") +
             P.chips([["day", "День"], ["week", "Неделя"], ["month", "Месяц"], ["quarter", "Квартал"], ["year", "Год"], ["custom", "Период"]], per.kind, k => {
                 per.kind = k;
                 if (k !== "custom") return P.render();
                 P.form("Произвольный период", [{ k: "from", label: "С", type: "date", value: from }, { k: "to", label: "По", type: "date", value: to }], v => { per.from = v.from; per.to = v.to; return "Период выбран"; });
             }) +
-            `<div class="grid">${P.stat("Доходы", M(r.income), "ok")}${P.stat("Расходы", M(r.expense))}${P.stat("Денежный поток", M(r.flow), r.flow < 0 ? "bad" : "ok")}${P.stat("Чистый капитал (сейчас)", M(r.net))}` +
-            `${P.stat("Задолженность", M(r.debt))}${P.stat("Нагрузка по долгам", r.load === null ? "нет данных" : r.load + "%", r.load > 40 ? "bad" : "")}${P.stat("Прибыль активов", M(r.invProfit))}${P.stat("Доходность активов", r.invYield + "%")}</div>` +
+            `<div class="grid">${tile("Доходы", M(r.income), "ok")}${tile("Расходы", M(r.expense))}${tile("Денежный поток", M(r.flow), r.flow < 0 ? "bad" : "ok")}${tile("Чистый капитал (сейчас)", M(r.net))}` +
+            `${tile("Задолженность", M(r.debt))}${tile("Нагрузка по долгам", r.load === null ? "нет данных" : r.load + "%", r.load > 40 ? "bad" : "")}${tile("Прибыль активов", M(r.invProfit))}${tile("Доходность активов", r.invYield + "%")}</div>` +
             P.card("Расходы по категориям", P.rows(r.cats.map(([c, v]) => `<div class="row" style="cursor:default"><span style="flex:1">${esc(c)}<div class="bar"><i style="width:${Math.max(2, v / max * 100)}%"></i></div></span><b>${fmt(v)}</b></div>`), "Расходов за период нет")) +
             (months.length > 1 ? P.card("По месяцам", months.map(([m, x]) => P.row(m, "доход " + fmt(x.income) + " · расход " + fmt(x.expense), fmt(UI.r2(x.income - x.expense)), null, x.income < x.expense ? "bad" : "ok")).join("")) : "") +
             P.card("Динамика накоплений (деньги и цели)", line(hist.map(x => ({ d: x.d, v: x.money })))) +
