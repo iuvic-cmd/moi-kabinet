@@ -443,7 +443,8 @@
   function walletSelectHtml() {
     const wallets = State.getWallets();
     const cards = AppStorage.get("kartki", []) || [];
-    return Object.keys(wallets).map(w => `<option value="${esc(w)}">${esc(w)} (${wallets[w] || 0} лей)</option>`).join("")
+    // Расходы скутера считаются в леях, поэтому валютные счета не предлагаются
+    return Object.keys(wallets).filter(w => Cab.walletCur(w) === "MDL").map(w => `<option value="${esc(w)}">${esc(w)} (${wallets[w] || 0} лей)</option>`).join("")
       + cards.map(k => `<option value="card:${esc(k.id)}">💳 ${esc(k.nazvanie)} (доступно ${Math.max(0, UI.r2((+k.limit || 0) - (+k.dolg || 0)))} лей)</option>`).join("");
   }
   // Оплата с кошелька ИЛИ с кредитной карты (значение списка «card:ID» — покупка по карте, растёт долг)
@@ -708,7 +709,7 @@
       $("noScooterWallets").style.display = "none";
       $("scooterWallets").innerHTML = usedWallets.map(w => `
         <div class="history-item" style="padding: 12px 0; border-bottom: 1px solid var(--border);">
-          <span>${esc(w)}</span><b style="color: var(--green);">${wallets[w] || 0} лей</b>
+          <span>${esc(w)}</span><b style="color: var(--green);">${wallets[w] === undefined ? "" : UI.fmt(wallets[w]) + " " + esc(Cab.walletCur(w) === "MDL" ? "лей" : Cab.walletCur(w))}</b>
         </div>`).join("");
     } else {
       $("scooterWallets").style.display = "none";
@@ -1120,6 +1121,17 @@
   }
 
   render();
+  // Переход с Главной, «Транспорта» и календаря: cash.html#mileage, #fuel, #acc_oil, #acc_off_tax
+  function openFromHash() {
+    const h = location.hash.slice(1);
+    if (!h) return;
+    if (h === "mileage") { if ($("mileageFormContainer").style.display === "none") toggleMileageForm(); }
+    else if (h === "fuel") { if ($("fuelFormContainer").style.display === "none") toggleFuelForm(); }
+    else { const d = $(h); if (!d || d.tagName !== "DETAILS") return; d.open = true; d.scrollIntoView(); }
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+  openFromHash();
+  window.addEventListener("hashchange", openFromHash);
   // Обновляем страницу при возврате, только если данные изменились и вы ничего не вводите
   let _sig = "";
   const sig = () => JSON.stringify([State.getScooter(), State.getFuel(), State.getMileageLog(), State.getWallets()]);

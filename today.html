@@ -58,11 +58,11 @@ h1{font-size:24px;margin-bottom:2px}.sub{color:var(--text-dim);font-size:13px;ma
 <div id="ov"><div id="sh"></div></div>
 
 <nav class="tabbar"><div class="in">
-  <a href="app.html#home"><span>🏠</span>Главная</a>
+  <a href="app.html#home" class="active"><span>🏠</span>Главная</a>
   <a href="fin.html"><span>💼</span>Финансы</a>
   <a href="app.html#calendar"><span>📅</span>Календарь</a>
   <a href="app.html#goals"><span>🎯</span>Цели</a>
-  <a href="app.html#more" class="active"><span>☰</span>Ещё</a>
+  <a href="app.html#more"><span>☰</span>Ещё</a>
 </div></nav>
 
 <script src="js/lib/storage.js"></script>
@@ -78,13 +78,14 @@ h1{font-size:24px;margin-bottom:2px}.sub{color:var(--text-dim);font-size:13px;ma
 <script src="js/domain/selectors.js"></script>
 <script src="js/domain/tariff.js"></script>
 <script src="js/domain/finance-api.js"></script>
+<script src="js/domain/scooter.js"></script>
 <script src="js/domain/cabinet.js"></script>
 <script src="js/domain/integrity.js"></script>
 <script src="js/domain/yearbudget.js"></script>
 <script>
 Theme.init();
 const $ = id => document.getElementById(id), esc = UI.esc, fmt = UI.fmt;
-const DAYT = { work: "🏢 Рабочий", help: "🤝 Подмога", short: "⚡ Короткий", replace: "🔄 Замена", short_replace: "⚡🔄 Короткая замена", weekend: "🏖 Выходной" };
+const DAYT = Cab.DAY_TYPES;
 const MONTHS = ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
 const DOW = ["воскресенье","понедельник","вторник","среда","четверг","пятница","суббота"];
 const prevYm = ym => { const [y, m] = ym.split("-").map(Number), d = new Date(y, m - 2, 1); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); };
@@ -271,9 +272,9 @@ function render() {
   $("cSalary").innerHTML = `<h2>Зарплата <a href="index.html">Получить →</a></h2>` + (rows || `<div class="empty">Начислений пока нет</div>`);
 
   // 3. Пора оплатить
-  const pay = Calc.paymentsDue();
+  const pay = Cab.dueNow();
   $("cPay").innerHTML = `<h2>Пора оплатить <a href="fin.html">Финансы →</a></h2>` + (pay.length
-    ? pay.map(p => row("fin.html", `${p.icon} ${esc(p.title)}`, p.den ? (p.late ? "⚠️ срок был " + p.den + "-го" : "до " + p.den + "-го") : "", fmt(p.sum) + " лей")).join("")
+    ? pay.map(p => row(p.link, `${p.icon} ${esc(p.title)}`, p.date ? (p.late ? "⚠️ срок был " : "до ") + UI.date.ru(p.date) : p.den ? (p.late ? "⚠️ срок был " + p.den + "-го" : "до " + p.den + "-го") : "", fmt(p.sum) + " лей")).join("")
     : `<div class="empty">Ничего срочного ✅</div>`);
 
   // 3a. Годовой бюджет: сколько можно потратить сегодня (и ругань, если не слушаюсь)
@@ -293,10 +294,14 @@ function render() {
   } catch (e) { console.warn("YB:", e); }
 
   // 4. Скутер
-  const sc = Calc.scWanted(ym);
-  $("cScooter").innerHTML = `<h2>Скутер <a href="cash.html">Скутер →</a></h2>` + (sc.length
-    ? sc.map(w => row("cash.html", "🛵 " + esc(w.title), esc(w.note), w.plan ? "~" + fmt(w.plan) + " лей" : "")).join("")
-    : `<div class="empty">Менять и оплачивать пока нечего ✅</div>`);
+  const sc = Calc.scWanted(ym), sk = Cab.scooter();
+  $("cScooter").innerHTML = `<h2>Скутер <a href="cash.html">Скутер →</a></h2>`
+    + (sk.needMileage ? row("cash.html#mileage", "📏 Записать пробег за смену", "сегодня есть заказы, а пробега нет", "›") : "")
+    + (sk.has ? `<div class="empty">Одометр ${fmt(sk.odo)} км · за 7 дней ${fmt(sk.week)} км${sk.l100 ? " · " + sk.l100.toFixed(2) + " л/100 км" : ""}</div>` : "")
+    + (sc.length
+      ? sc.map(w => row("cash.html#" + w.id.replace(/^sc_comp_/, "acc_").replace(/^sc_off_/, "acc_off_"), "🛵 " + esc(w.title), esc(w.note), w.plan ? "~" + fmt(w.plan) + " лей" : "")).join("")
+      : `<div class="empty">Менять и оплачивать пока нечего ✅</div>`)
+    + `<div class="btns"><a class="btn btn-primary" style="text-decoration:none" href="cash.html#fuel">⛽ Заправка</a><a class="btn btn-green" style="text-decoration:none" href="cash.html#mileage">📏 Пробег</a></div>`;
 
   // 4b. Резервная копия: напоминаем, если её нет или ей больше недели
   const bd = Backup.daysSince(), cb = $("cBackup");
