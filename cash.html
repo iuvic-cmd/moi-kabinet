@@ -1128,6 +1128,8 @@
     const h = location.hash.slice(1);
     if (!h) return;
     if (h === "mileage") { if ($("mileageFormContainer").style.display === "none") toggleMileageForm(); }
+    else if (h === "wash") { if ($("washFormContainer").style.display === "none") toggleWashForm(); }
+    else if (h === "park") { if ($("parkFormContainer").style.display === "none") toggleParkForm(); }
     else if (h === "fuel") { if ($("fuelFormContainer").style.display === "none") toggleFuelForm(); }
     else { const d = $(h); if (!d || d.tagName !== "DETAILS") return; d.open = true; d.scrollIntoView(); }
     history.replaceState(null, "", location.pathname + location.search);

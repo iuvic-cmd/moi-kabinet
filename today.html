@@ -274,14 +274,17 @@ function render() {
   $("cSalary").innerHTML = `<h2>Зарплата <a href="index.html">Получить →</a></h2>` + (rows || `<div class="empty">Начислений пока нет</div>`);
 
   // 3. Пора оплатить
-  const pay = Cab.dueNow();
-  $("cPay").innerHTML = `<h2>Пора оплатить <a href="fin.html">Финансы →</a></h2>` + (pay.length
+  const pay = Cab.dueNow(), meters = Util.metersDue();
+  const meterRow = meters.length ? row("app.html#utility", "🔢 Снять показания счётчиков", esc(meters.map(m => m.name).join(", ")), "›") : "";
+  $("cPay").innerHTML = `<h2>Пора оплатить <a href="fin.html">Финансы →</a></h2>` + meterRow + (pay.length
     ? pay.map(p => row(p.link, `${p.icon} ${esc(p.title)}`, p.date ? (p.late ? "⚠️ срок был " : "до ") + UI.date.ru(p.date) : p.den ? (p.late ? "⚠️ срок был " + p.den + "-го" : "до " + p.den + "-го") : "", fmt(p.sum) + " лей")).join("")
-    : `<div class="empty">Ничего срочного ✅</div>`);
+    : meterRow ? "" : `<div class="empty">Ничего срочного ✅</div>`);
 
   // 3a. Годовой бюджет: сколько можно потратить сегодня (и ругань, если не слушаюсь)
+  const cy = $("cYB");
+  cy.style.display = "none";
   try {
-    const y = YB.today(ym, ds), cy = $("cYB");
+    const y = YB.today(ym, ds);
     if (y) {
       const col = y.lvl === "bad" ? "var(--red)" : y.lvl === "warn" ? "var(--orange)" : "var(--green)";
       const pct = y.cap > 0 ? Math.min(100, Math.round(y.spent / y.cap * 100)) : 0;
@@ -293,7 +296,18 @@ function render() {
         <div style="color:var(--text-dim);font-size:12px;margin:4px 0 8px">месяц: ${fmt(Math.round(y.spent))} из ${fmt(Math.round(y.cap))} · дней осталось ${y.left}</div>
         <div style="padding:9px 12px;border-radius:12px;background:var(--bg);border:1px solid ${col};font-size:14px;line-height:1.4">${esc(y.msg)}</div>`;
     }
-  } catch (e) { console.warn("YB:", e); }
+    const B = Calc.budget(ym);
+    const lim = B.exists ? B.cats.map(c => row("fin.html", esc(c.name),
+      `потрачено ${fmt(Math.round(c.spent))} из ${fmt(c.limit)}`,
+      `<span class="${c.st === "r" ? "bad" : c.st === "g" ? "ok" : ""}"${c.st === "o" ? ' style="color:var(--orange)"' : ""}>${c.spent > c.limit ? "перебор " + fmt(Math.round(c.spent - c.limit)) : "осталось " + fmt(Math.round(c.left))}</span>`)).join("") : "";
+    if (y) { if (lim) cy.innerHTML += `<h2 style="margin-top:12px">Лимиты месяца</h2>` + lim; }
+    else {
+      cy.style.display = "";
+      cy.innerHTML = `<h2>Сегодня можно потратить <a href="fin.html">Бюджет →</a></h2>` + (lim
+        ? `<div class="big">${fmt(Math.max(0, Math.floor(B.perDay)))} лей</div><div class="sub" style="margin:0 0 6px">в день · дней осталось ${B.daysLeft}</div>` + lim
+        : `<div class="empty">Лимиты на этот месяц не заданы. Создайте бюджет в «Финансах».</div>`);
+    }
+  } catch (e) { console.warn("Budget:", e); }
 
   // 4. Скутер
   const sc = Calc.scWanted(ym), sk = Cab.scooter();
@@ -303,7 +317,7 @@ function render() {
     + (sc.length
       ? sc.map(w => row("cash.html#" + w.id.replace(/^sc_comp_/, "acc_").replace(/^sc_off_/, "acc_off_"), "🛵 " + esc(w.title), esc(w.note), w.plan ? "~" + fmt(w.plan) + " лей" : "")).join("")
       : `<div class="empty">Менять и оплачивать пока нечего ✅</div>`)
-    + `<div class="btns"><a class="btn btn-primary" style="text-decoration:none" href="cash.html#fuel">⛽ Заправка</a><a class="btn btn-green" style="text-decoration:none" href="cash.html#mileage">📏 Пробег</a></div>`;
+    + `<div class="btns"><a class="btn btn-primary" style="text-decoration:none" href="cash.html#fuel">⛽ Заправка</a><a class="btn btn-green" style="text-decoration:none" href="cash.html#mileage">📏 Пробег</a><a class="btn btn-gray" style="text-decoration:none;background:var(--border);color:var(--text)" href="cash.html#wash">🧼 Мойка</a><a class="btn btn-gray" style="text-decoration:none;background:var(--border);color:var(--text)" href="cash.html#park">🅿️ Парковка</a></div>`;
 
   // 4b. Резервная копия: напоминаем, если её нет или ей больше недели
   const bd = Backup.daysSince(), cb = $("cBackup");
