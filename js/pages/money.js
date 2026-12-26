@@ -117,6 +117,16 @@
             L("lombard").filter(b => b.ostatok > 0).map(b => sumLine(b.nazvanie || b.name || "Залог", b.ostatok, "Ломбард")).join("") +
             L("dolgi").filter(d => d.ostatok > 0 && d.napr === "Я должен").map(d => sumLine(d.kto, Cab.toMdl(d.ostatok, d.val), "Долг")).join("");
     }
+    // Активы по частям: сначала составляющие (с предметами имущества), в конце итог
+    function assetLines(n) {
+        const val = x => x.value === "" || x.value == null ? x.price : x.value;
+        const items = Cab.list("cab_things").map(t => sumLine(t.name, val(t), "↳ имущество"))
+            .concat(Cab.list("cab_cars").map(c => sumLine(c.name, val(c), "↳ авто")))
+            .concat(Cab.list("aktivy").map(a => sumLine(a.nazvanie || a.name || "Актив", a.ocenka, "↳ актив из «Финансов»"))).join("");
+        const part = (name, v) => sumLine(name, v);
+        return part("Деньги на счетах", n.money) + part("Накоплено на цели", n.goals) + part("Инвестиции", n.invest) +
+            part("Имущество (всего)", n.property) + items + part("Должны мне", n.owedToMe) + sumHead("Итого активы", M(n.assets));
+    }
     function sheet(title, text, html) {
         P.form(title + ": " + text, [], null);
         document.getElementById("fx").innerHTML = html || '<div class="mut">Записей нет</div>';
@@ -128,7 +138,7 @@
             "Доходы": () => opsLines("income", from, to),
             "Расходы": () => opsLines("expense", from, to),
             "Денежный поток": () => head("Доходы", r.income) + head("Минус расходы", r.expense),
-            "Чистый капитал (сейчас)": () => { const n = Cab.netWorth(); return head("Деньги на счетах", n.money) + head("Накоплено на цели", n.goals) + head("Инвестиции", n.invest) + head("Имущество", n.property) + head("Должны мне", n.owedToMe) + head("Минус задолженность", n.debtTotal) + debtLines(); },
+            "Чистый капитал (сейчас)": () => { const n = Cab.netWorth(); return assetLines(n) + sumHead("Минус долги", M(n.debtTotal)) + debtLines(); },
             "Задолженность": debtLines,
             "Нагрузка по долгам": () => `<div class="mut">Платежи по кредитам и картам в месяц ÷ средний доход за 3 прошлых месяца. Ломбард и личные долги не входят.</div>` +
                 head("Платежи в месяц", r.debtPay) +
@@ -153,7 +163,7 @@
         const due = () => Cab.events(62).filter(e => e.pay && e.date <= end).map(e => line(e.title, e.amount, e.kind + " · " + P.date(e.date) + (e.overdue ? " · просрочено" : ""))).join("");
         const ops = kind => opsLines(kind, ym + "-01", end);
         const body = {
-            "Чистый капитал": () => head("Активы", n.assets) + head("Деньги на счетах", n.money) + head("Накоплено на цели", n.goals) + head("Инвестиции", n.invest) + head("Имущество", n.property) + head("Должны мне", n.owedToMe) + head("Минус обязательства", n.debtTotal) + debtLines(),
+            "Чистый капитал": () => assetLines(n) + sumHead("Минус долги", M(n.debtTotal)) + debtLines(),
             "Денежные средства": () => wallets(() => true),
             "Свободные деньги": () => { const f = Cab.freeMoney(); return head("На счетах (без сберегательных)", f.liquid) + wallets(t => t !== "Сберегательный счёт") + head("Минус к оплате до конца месяца", f.due) + due(); },
             "Наличные": () => wallets(t => t === "Наличные"),
@@ -162,7 +172,7 @@
             "Задолженность": debtLines,
             "Доходы за месяц": () => ops("income"),
             "Расходы за месяц": () => ops("expense"),
-            "Активы": () => head("Деньги на счетах", n.money) + head("Накоплено на цели", n.goals) + head("Инвестиции", n.invest) + head("Имущество", n.property) + head("Должны мне", n.owedToMe),
+            "Активы": () => assetLines(n),
             "К оплате до конца месяца": due
         };
         const total = { "Чистый капитал": n.net, "Денежные средства": n.money, "Свободные деньги": Cab.freeMoney().free, "Наличные": n.cash, "Банковские счета": n.bank, "Карты": n.cards, "Задолженность": n.debtTotal, "Активы": n.assets, "К оплате до конца месяца": Cab.freeMoney().due };
