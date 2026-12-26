@@ -133,10 +133,64 @@
                 add(c.docs, "Документы: " + c.name, "🚗 Авто", "#auto");
                 add(c.service, "Техобслуживание: " + c.name, "🚗 Авто", "#auto");
             });
+            this.scooterDue().forEach(s => {
+                add(s.date, "Скутер: " + s.title + (s.note ? " — " + s.note : ""), "🛵 Скутер", "cash.html#" + s.anchor, s.amount, s.pay);
+                if (s.overdue && out.length && out[out.length - 1].link === "cash.html#" + s.anchor) out[out.length - 1].overdue = true;
+            });
             list("cab_wishes").forEach(w => { if (!w.done) add(w.date, w.name, "🛒 Покупка", "#property", w.budget); });
             list("cab_things").forEach(t => { if (t.warranty >= now) add(t.warranty, "Конец гарантии: " + t.name, "🧰 Имущество", "#property"); });
             this.goals().forEach(g => { if (g.end && g.pct < 100) add(g.end, "Срок цели: " + g.name, "🎯 Цель", "#goals"); });
             return out.sort((a, b) => a.date.localeCompare(b.date));
+        },
+
+        // ---- Скутер (данные ведутся в cash.html, здесь только чтение) ----
+        // Сроки: документы — по дате окончания; детали — по месяцам или когда по километрам осталось мало.
+        scooterDue() {
+            if (!global.Scooter) return [];
+            const now = today(), sc = State.getScooter() || {}, defs = Calc.scDefs(), out = [];
+            const pos = { currentKm: num(sc.currentKm), startKm: num(sc.startKm), purchaseDate: sc.purchaseDate || "" };
+            const lastCost = h => { const p = (h || []).filter(x => num(x.cost) > 0).sort((a, b) => String(a.date).localeCompare(String(b.date))); return p.length ? num(p[p.length - 1].cost) : 0; };
+            if (pos.startKm > 0) defs.components.forEach(c => {
+                const d = Scooter.calcDue(c, State.getComponent(c.id) || {}, pos, now);
+                const byKm = d.kmLeft != null && d.kmLeft <= defs.kmSoon;
+                if (!byKm && !d.nextDate) return;
+                const overdue = (byKm && d.kmLeft <= 0) || (!!d.nextDate && d.nextDate < now);
+                // Замена по пробегу не имеет даты — показываем её на сегодня
+                out.push({ anchor: "acc_" + c.id, title: c.title, date: byKm && !(d.nextDate && d.nextDate < now) ? now : d.nextDate,
+                    note: byKm ? (d.kmLeft <= 0 ? "просрочено на " + Math.abs(d.kmLeft) + " км" : "осталось " + d.kmLeft + " км") : "",
+                    amount: lastCost((State.getComponent(c.id) || {}).history), pay: false, overdue });
+            });
+            defs.officials.forEach(o => {
+                const data = State.getOfficial(o.id) || {};
+                if (data.nextDate) out.push({ anchor: "acc_off_" + o.id, title: o.title, date: data.nextDate, note: "",
+                    amount: lastCost(data.history) || num(data.cost), pay: true, overdue: data.nextDate < now });
+            });
+            return out;
+        },
+        scooter() {
+            const sc = State.getScooter() || {}, log = State.getMileageLog(), fuels = State.getFuel(), now = today();
+            const pos = { currentKm: num(sc.currentKm), startKm: num(sc.startKm), raw: sc };
+            const fs = global.Scooter ? Scooter.fuelStats(pos, fuels, Calc.kmDeltas(), now) : { l100: 0, perKm: 0 };
+            const weekFrom = UI.date.add(now, -6);
+            const day = (State.getDays() || {})[now];
+            const worked = !!day && num(day.night) + num(day.ap) > 0;
+            return {
+                has: pos.startKm > 0 || pos.currentKm > 0 || log.length > 0 || fuels.length > 0,
+                odo: pos.currentKm, week: sum(Calc.kmDeltas().filter(d => d.date >= weekFrom && d.date <= now), d => d.km),
+                l100: fs.l100, perKm: fs.perKm,
+                // Сегодня были заказы, а пробег ещё не записан
+                needMileage: pos.startKm > 0 && worked && !log.some(e => String(e.date) === now),
+                due: this.events(14).filter(e => e.link.startsWith("cash.html"))
+            };
+        },
+
+        // ---- Срочные платежи для экрана смены: кредиты/карты/регулярные + обязательства кабинета ----
+        dueNow() {
+            const soon = UI.date.add(today(), 3);
+            const extra = list("cab_oblig").filter(o => !o.done && o.next && o.next <= soon).map(o => ({
+                icon: "🧾", title: o.name, sum: this.toMdl(o.amount, this.walletCur(o.wallet)), date: o.next, late: o.next < today(), link: "app.html#oblig"
+            }));
+            return Calc.paymentsDue().map(p => Object.assign({ link: "fin.html" }, p)).concat(extra);
         },
 
         // ---- Цели ----
@@ -175,17 +229,32 @@
 
         // ---- Работа ----
         MAIN_JOB: "Курьер",
+        DAY_TYPES: { work: "🏢 Рабочий", help: "🤝 Подмога", short: "⚡ Короткий", replace: "🔄 Замена", short_replace: "⚡🔄 Короткая замена", weekend: "🏖 Выходной" },
         workStats(from, to) {
             const days = State.getDays() || {}, logs = list("cab_work").filter(x => x.date >= from && x.date <= to);
             const main = Object.keys(days).filter(d => d >= from && d <= to);
             const mainIncome = sum(main, d => days[d].total), mainOrders = sum(main, d => num(days[d].night) + num(days[d].ap));
             const tips = sum(logs, x => x.tips), other = sum(logs.filter(x => x.source !== this.MAIN_JOB), x => x.income);
             const orders = r2(mainOrders + sum(logs.filter(x => x.source !== this.MAIN_JOB), x => x.orders));
-            const income = r2(mainIncome + other + tips), hours = sum(logs, x => x.hours), costs = sum(logs, x => num(x.fuelCost) + num(x.expenses));
+            const income = r2(mainIncome + other + tips), hours = sum(logs, x => x.hours);
+            // Топливо и пробег: если за день есть запись в «Скутере», она заменяет введённое вручную в смене курьера (без двойного счёта).
+            // Обслуживание скутера (ТО, мойка, парковка) берётся из журнала операций, как в «Отчётах».
+            const inRange = d => d >= from && d <= to;
+            const fuels = State.getFuel().filter(f => inRange(String(f.date)));
+            const km = Calc.kmDeltas().filter(d => inRange(d.date));
+            const spent = State.getOps().map(Calc.normOp).filter(o => o && o.kind === "expense" && inRange(o.date));
+            const maint = sum(spent.filter(o => /Скутер/.test(o.cat || "") && !/Топливо/.test(o.cat || "")), o => o.amount);
+            // Топливо, записанное только расходом в «Финансах» (без заправки в «Скутере»)
+            const fuelOps = spent.filter(o => /Топливо/.test(o.cat || ""));
+            const fuelDates = new Set(fuels.map(f => String(f.date))), opDates = new Set(fuelOps.map(o => o.date)), kmDates = new Set(km.map(d => d.date));
+            const extraOps = fuelOps.filter(o => !fuelDates.has(o.date));
+            const manual = (field, taken) => sum(logs.filter(x => !(x.source === this.MAIN_JOB && taken.has(x.date))), x => x[field]);
+            const fuelCost = r2(sum(fuels, f => f.total != null ? f.total : f.amount) + sum(extraOps, o => o.amount) + manual("fuelCost", new Set([...fuelDates, ...opDates])));
+            const costs = r2(fuelCost + maint + sum(logs, x => x.expenses));
             // Доход в час — только по дням, где часы записаны, иначе цифра завышается
             const hd = new Set(logs.filter(x => num(x.hours) > 0).map(x => x.date));
             const hIncome = sum(main.filter(d => hd.has(d)), d => days[d].total) + sum(logs.filter(x => hd.has(x.date)), x => num(x.tips) + (x.source !== this.MAIN_JOB ? num(x.income) : 0));
-            return { income, tips, orders, hours, costs, net: r2(income - costs), km: sum(logs, x => x.km), fuelL: sum(logs, x => x.fuelL),
+            return { income, tips, orders, hours, costs, net: r2(income - costs), fuelCost, maint, km: r2(sum(km, d => d.km) + manual("km", kmDates)), fuelL: r2(sum(fuels, f => f.liters) + manual("fuelL", fuelDates)),
                 perHour: hours ? r2(hIncome / hours) : 0, perOrder: orders ? r2((income - tips) / orders) : 0 };
         },
         hoursBetween(start, end) {

@@ -302,6 +302,12 @@
     const h = (hist || []).filter(x => +x.cost > 0).sort((a, b) => String(a.date).localeCompare(String(b.date)));
     return h.length ? Math.round(+h[h.length - 1].cost) : 0;
   }
+  // Список деталей и документов и пороги «скоро» — для событий и сводки в cabinet.js
+  function scDefs() {
+    const cfg = AppStorage.get("plan_cfg", {}) || {};
+    const pick = (v, d) => v != null && v !== "" ? +v : d;
+    return { components: SC_COMPONENTS, officials: SC_OFFICIALS, kmSoon: pick(cfg.scKm, SC_KM_SOON) };
+  }
   // Та же логика, что в «Скутере»: первая замена — от покупки, дальше — от последней замены
   function compDue(c, data, sc) {
     const hist = Array.isArray(data.history) ? data.history : [];
@@ -733,7 +739,7 @@
   }
 
   global.Calc = { normOp, ops, isExpense, isIncome, salary, setSalaryClosed, setSalaryPeriodClosed, salaryReceipts, month, kmDeltas, scooter, scItems, lombard,
-        planOps, autoFact, planSummary, planOpenForBudget, isIncomeSection, isPotSection, isIncomeTask, finWanted, scWanted, paymentsDue, reserve, budget, spentByCat, spentTree, planStrict, instSpent, budgetCfg, budgetLimits, budgetNotes, budgetExists, budgetMonths };
+        planOps, autoFact, planSummary, planOpenForBudget, isIncomeSection, isPotSection, isIncomeTask, finWanted, scWanted, scDefs, paymentsDue, reserve, budget, spentByCat, spentTree, planStrict, instSpent, budgetCfg, budgetLimits, budgetNotes, budgetExists, budgetMonths };
 
     // Один разбор хранилища на весь расчёт
     Object.keys(global.Calc).forEach(k => {
