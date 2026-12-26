@@ -236,11 +236,22 @@
         // ---- Работа ----
         MAIN_JOB: "Курьер",
         DAY_TYPES: { work: "🏢 Рабочий", help: "🤝 Подмога", short: "⚡ Короткий", replace: "🔄 Замена", short_replace: "⚡🔄 Короткая замена", weekend: "🏖 Выходной" },
+        // Чаевые: доходы «Финансов» со словом «чаев…» в категории, подкатегории или заметке плюс записи из смен.
+        // Если за день есть доход в «Финансах», чаевые из смены курьера за этот день не считаются (без двойного счёта).
+        tipsList(from, to) {
+            const inR = d => d >= from && d <= to;
+            const fin = State.getOps().map(o => ({ o, n: Calc.normOp(o) }))
+                .filter(x => x.n && x.n.kind === "income" && inR(x.n.date) && /чаев/i.test([x.n.cat, x.n.sub, x.o.zametka].join(" ")))
+                .map(x => ({ date: x.n.date, amount: Math.abs(x.n.amount), from: "из «Финансов»" }));
+            const taken = new Set(fin.map(x => x.date));
+            return fin.concat(list("cab_work").filter(x => inR(x.date) && num(x.tips) && !(x.source === this.MAIN_JOB && taken.has(x.date)))
+                .map(x => ({ date: x.date, amount: num(x.tips), from: "из смены" })));
+        },
         workStats(from, to) {
             const days = State.getDays() || {}, logs = list("cab_work").filter(x => x.date >= from && x.date <= to);
             const main = Object.keys(days).filter(d => d >= from && d <= to);
             const mainIncome = sum(main, d => days[d].total), mainOrders = sum(main, d => num(days[d].night) + num(days[d].ap));
-            const tips = sum(logs, x => x.tips), other = sum(logs.filter(x => x.source !== this.MAIN_JOB), x => x.income);
+            const tips = sum(this.tipsList(from, to), x => x.amount), other = sum(logs.filter(x => x.source !== this.MAIN_JOB), x => x.income);
             const orders = r2(mainOrders + sum(logs.filter(x => x.source !== this.MAIN_JOB), x => x.orders));
             const income = r2(mainIncome + other + tips), hours = sum(logs, x => x.hours);
             // Топливо и пробег: если за день есть запись в «Скутере», она заменяет введённое вручную в смене курьера (без двойного счёта).
