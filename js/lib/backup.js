@@ -126,14 +126,43 @@
         return { text: lines.join("\n") + "\n", count: names.length, ext: "txt", mime: "text/plain", suffix, theme: th };
     }
 
-    // Импорт частичной копии: ключи из файла заменяются, остальные не трогаются; журнал операций сливается по номерам
-    // (операции из файла заменяют одноимённые, прочие остаются).
-    function mergeOps(cur, incoming) {
-        const byId = new Map();
+    // Импорт частичной копии: ключи из файла заменяются, остальные не трогаются; журнал операций сливается.
+    // Номер (id) — это «максимум + 1», поэтому на двух устройствах и после отмены он достаётся разным операциям.
+    // Одна и та же операция = тот же id и та же дата создания (у старых записей без неё — дата, тип и кошелёк).
+    // Чужая операция с занятым номером получает новый; remap (Map старый id -> новый) нужен для ссылок opId.
+    function mergeOps(cur, incoming, remap) {
+        const byId = new Map(), extra = [], taken = new Set(), pending = [];
         (Array.isArray(cur) ? cur : []).forEach(o => { if (o && o.id !== undefined) byId.set(o.id, o); });
-        const extra = [];
-        (Array.isArray(incoming) ? incoming : []).forEach(o => { if (o && o.id !== undefined) byId.set(o.id, o); else extra.push(o); });
+        const sameById = (a, b) => (a.created && b.created) ? a.created === b.created
+            : a.data === b.data && a.tip === b.tip && a.koshel === b.koshel;
+        const print = o => o.created ? [o.created, o.data, o.tip, o.summa, o.koshel].join("|") : [o.data, o.tip, o.summa, o.koshel, o.kat].join("|");
+        (Array.isArray(incoming) ? incoming : []).forEach(o => {
+            if (!o || o.id === undefined) return extra.push(o);
+            const c = byId.get(o.id);
+            if (c && !taken.has(o.id) && sameById(c, o)) { byId.set(o.id, o); taken.add(o.id); }
+            else pending.push(o);
+        });
+        // Уже импортированные под другим номером: чтобы повторный импорт того же файла не плодил дубли
+        const known = new Map();
+        byId.forEach((o, id) => { if (!taken.has(id)) known.set(print(o), id); });
+        let max = [...byId.keys(), ...pending.map(o => o.id)].reduce((m, id) => Math.max(m, +id || 0), 0);
+        pending.forEach(o => {
+            let id = known.get(print(o));
+            if (id !== undefined) known.delete(print(o));
+            else id = byId.has(o.id) ? ++max : o.id;
+            if (id !== o.id && remap) remap.set(String(o.id), id);
+            byId.set(id, id === o.id ? o : Object.assign({}, o, { id }));
+        });
         return Array.from(byId.values()).sort((a, b) => (a.id > b.id) - (a.id < b.id)).concat(extra);
+    }
+    // Переписывает ссылки opId в данных из файла после смены номеров
+    function remapRefs(v, remap) {
+        if (!v || typeof v !== "object") return v;
+        Object.keys(v).forEach(k => {
+            if (k === "opId" && v[k] != null && remap.has(String(v[k]))) v[k] = remap.get(String(v[k]));
+            else remapRefs(v[k], remap);
+        });
+        return v;
     }
 
 
@@ -250,7 +279,8 @@
 
     // Сохранить автокопию, если данные изменились. Пустые/почти пустые данные не пишем: они не должны затереть хорошую копию.
     async function autoSave() {
-        if (saving) return false;
+        // Пока есть неразобранные повреждения, хорошую автокопию не затираем
+        if (saving || (global.AppStorage && AppStorage.hasCorrupt && AppStorage.hasCorrupt())) return false;
         saving = true;
         try {
             const data = collect();
@@ -336,6 +366,7 @@
         themes: THEMES,
         theme: themeById,
         mergeOps,
+        remapRefs,
 
         mark() { AppStorage.set("last_backup", new Date().toISOString()); },
         daysSince() {
