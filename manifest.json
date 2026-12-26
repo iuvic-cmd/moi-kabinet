@@ -2,7 +2,7 @@
   "name": "Мой кабинет",
   "short_name": "Кабинет",
   "description": "Финансы, обязательства, работа и личные дела",
-  "start_url": "./app.html",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f3f4f5",
