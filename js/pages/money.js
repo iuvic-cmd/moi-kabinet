@@ -153,6 +153,7 @@
         const due = () => Cab.events(62).filter(e => e.pay && e.date <= end).map(e => line(e.title, e.amount, e.kind + " · " + P.date(e.date) + (e.overdue ? " · просрочено" : ""))).join("");
         const ops = kind => opsLines(kind, ym + "-01", end);
         const body = {
+            "Чистый капитал": () => head("Активы", n.assets) + head("Деньги на счетах", n.money) + head("Накоплено на цели", n.goals) + head("Инвестиции", n.invest) + head("Имущество", n.property) + head("Должны мне", n.owedToMe) + head("Минус обязательства", n.debtTotal) + debtLines(),
             "Денежные средства": () => wallets(() => true),
             "Свободные деньги": () => { const f = Cab.freeMoney(); return head("На счетах (без сберегательных)", f.liquid) + wallets(t => t !== "Сберегательный счёт") + head("Минус к оплате до конца месяца", f.due) + due(); },
             "Наличные": () => wallets(t => t === "Наличные"),
@@ -164,7 +165,7 @@
             "Активы": () => head("Деньги на счетах", n.money) + head("Накоплено на цели", n.goals) + head("Инвестиции", n.invest) + head("Имущество", n.property) + head("Должны мне", n.owedToMe),
             "К оплате до конца месяца": due
         };
-        const total = { "Денежные средства": n.money, "Свободные деньги": Cab.freeMoney().free, "Наличные": n.cash, "Банковские счета": n.bank, "Карты": n.cards, "Задолженность": n.debtTotal, "Активы": n.assets, "К оплате до конца месяца": Cab.freeMoney().due };
+        const total = { "Чистый капитал": n.net, "Денежные средства": n.money, "Свободные деньги": Cab.freeMoney().free, "Наличные": n.cash, "Банковские счета": n.bank, "Карты": n.cards, "Задолженность": n.debtTotal, "Активы": n.assets, "К оплате до конца месяца": Cab.freeMoney().due };
         if (!(title in total)) { const r = Cab.report(ym + "-01", end); total[title] = title === "Доходы за месяц" ? r.income : r.expense; }
         P.form(title + ": " + M(total[title]), [], null);
         document.getElementById("fx").innerHTML = body[title]() || '<div class="mut">Записей нет</div>';
@@ -178,8 +179,8 @@
             ["🧾", "Платёж", () => obligForm()], ["✅", "Задача", () => P.taskForm()], ["🎯", "Цель", () => P.goalForm()], ["🛵", "Смена", () => { location.href = "today.html"; }]];
         const wallets = State.getWallets();
         el.innerHTML = P.head("Мой кабинет", new Date().toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" })) +
-            P.card("Чистый капитал", `<div class="big ${n.net < 0 ? "bad" : ""}">${M(n.net)}</div><div class="mut">Активы ${fmt(n.assets)} − обязательства ${fmt(n.debtTotal)}</div>` +
-                (n.noRate.length ? `<div class="bad">Нет курса для ${esc(n.noRate.join(", "))} — суммы в этой валюте не учтены</div>` : "")) +
+            `<div ${P.on(() => explain("Чистый капитал"))} role="button" style="cursor:pointer">` + P.card("Чистый капитал", `<div class="big ${n.net < 0 ? "bad" : ""}">${M(n.net)}</div><div class="mut">Активы ${fmt(n.assets)} − обязательства ${fmt(n.debtTotal)}</div>` +
+                (n.noRate.length ? `<div class="bad">Нет курса для ${esc(n.noRate.join(", "))} — суммы в этой валюте не учтены</div>` : "")) + `</div>` +
             `<div class="quick">${quick.map(([i, t, fn]) => `<button ${P.on(fn)}><span>${i}</span>${t}</button>`).join("")}</div>` +
             courierCard() +
             `<div class="grid">${tile("Денежные средства", M(n.money))}${tile("Свободные деньги", M(free.free), free.free < 0 ? "bad" : "ok")}` +
