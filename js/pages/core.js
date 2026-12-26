@@ -7,6 +7,7 @@
     let current = "", saveHandler = null, actions = [];
     // Какой вкладке принадлежит раздел app.html
     const HUB_PAGES = { courier: ["work"], money: ["history", "accounts", "credits", "oblig", "utility", "invest", "analytics"], life: ["calendar", "goals", "auto", "health", "property", "docs"], more: ["data", "security", "print"] };
+    const HUB_FILES = { money: "fin.html", courier: "index.html" };
     const hubOf = page => Object.keys(HUB_PAGES).find(h => HUB_PAGES[h].includes(page)) || page;
 
     const Pages = {
@@ -28,7 +29,7 @@
             if (!routes[current]) current = "home";
             actions = [];
             document.querySelectorAll(".tabbar a").forEach(a => {
-                a.classList.toggle("active", a.getAttribute("href") === (hubOf(current) === "money" ? "fin.html" : "app.html#" + hubOf(current)));
+                a.classList.toggle("active", a.getAttribute("href") === (HUB_FILES[hubOf(current)] || "app.html#" + hubOf(current)));
             });
             try { routes[current]($("app")); }
             catch (e) { console.error(e); $("app").innerHTML = `<div class="card bad">Ошибка раздела: ${esc(e.message)}</div>`; }
@@ -81,7 +82,7 @@
         head(title, sub, back) {
             // «Назад» ведёт в тот раздел нижнего меню, к которому относится страница
             if (back === "more" || (!back && (current === "calendar" || current === "goals"))) back = hubOf(current);
-            return (back ? `<a class="back" href="${back === "money" ? "fin.html" : "#" + back}">← Назад</a>` : "") + `<h1>${esc(title)}</h1><div class="sub">${esc(sub || "")}</div>`; },
+            return (back ? `<a class="back" href="${HUB_FILES[back] || "#" + back}">← Назад</a>` : "") + `<h1>${esc(title)}</h1><div class="sub">${esc(sub || "")}</div>`; },
         card(title, body, link) { return `<div class="card">${title ? `<h2><span>${esc(title)}</span>${link || ""}</h2>` : ""}${body}</div>`; },
         row(left, sub, right, fn, cls) { return `<div class="row"${fn ? " " + Pages.on(fn) : ""}><span>${esc(left)}${sub ? `<small>${esc(sub)}</small>` : ""}</span><b class="${cls || ""}">${esc(right || "")}</b></div>`; },
         rows(a, empty) { return a.length ? a.join("") : `<div class="mut">${esc(empty || "Пока пусто")}</div>`; },

@@ -9,11 +9,11 @@
     /* ---------- Ещё ---------- */
     // Разделы нижнего меню: Курьер, Финансы, Жизнь, Система
     const HUBS = {
-        courier: ["Курьер", [["📦", "График смен и зарплата", "index.html"], ["🛵", "Скутер", "cash.html"], ["💼", "Статистика работы", "#work"], ["📈", "Отчёты по месяцам и году", "stats.html"]]],
         life: ["Жизнь", [["📅", "Календарь и задачи", "#calendar"], ["🎯", "Цели", "#goals"], ["📋", "План месяца", "plan.html"], ["🚗", "Транспорт", "#auto"], ["❤️", "Здоровье и привычки", "#health"], ["🧰", "Покупки и имущество", "#property"], ["🗂", "Документы", "#docs"]]],
         more: ["Система", [["⇅", "Импорт и экспорт", "#data"], ["🔐", "Безопасность и копии", "#security"], ["⚙️", "Настройки", "settings.html"]]]
     };
     P.add("money", () => location.replace("fin.html"));
+    P.add("courier", () => location.replace("index.html"));
     Object.keys(HUBS).forEach(key => P.add(key, el => {
         const [title, items] = HUBS[key];
         el.innerHTML = P.head(title, "") + P.card("", items.map(([i, t, h]) => `<a class="row" href="${h}"><span>${i} ${t}</span><b>›</b></a>`).join(""));
