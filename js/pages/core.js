@@ -80,7 +80,7 @@
         card(title, body, link) { return `<div class="card">${title ? `<h2><span>${esc(title)}</span>${link || ""}</h2>` : ""}${body}</div>`; },
         row(left, sub, right, fn, cls) { return `<div class="row"${fn ? " " + Pages.on(fn) : ""}><span>${esc(left)}${sub ? `<small>${esc(sub)}</small>` : ""}</span><b class="${cls || ""}">${esc(right || "")}</b></div>`; },
         rows(a, empty) { return a.length ? a.join("") : `<div class="mut">${esc(empty || "Пока пусто")}</div>`; },
-        stat(label, value, cls) { return `<div class="stat">${esc(label)}<b class="${cls || ""}">${esc(value)}</b></div>`; },
+        stat(label, value, cls, fn) { return `<div class="stat"${fn ? " " + Pages.on(fn) + ' role="button" style="cursor:pointer"' : ""}>${esc(label)}<b class="${cls || ""}">${esc(value)}</b></div>`; },
         button(text, fn, cls) { return `<button class="bt ${cls || ""}" ${Pages.on(fn)}>${esc(text)}</button>`; },
         chips(list, sel, pick) { return `<div class="chips">${list.map(([k, t]) => `<button class="${k === sel ? "on" : ""}" ${Pages.on(() => pick(k))}>${esc(t)}</button>`).join("")}</div>`; },
 

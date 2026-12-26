@@ -99,7 +99,48 @@
                 `одометр ${fmt(s.odo)} км · за 7 дней ${fmt(s.week)} км${s.due.length ? " · требует внимания: " + s.due.length : ""}`, "›") : ""),
             '<a href="today.html">Открыть</a>');
     }
+    // Расшифровка плитки: из чего сложилась сумма
+    function explain(title) {
+        const M = P.money, ws = State.getWallets(), n = Cab.netWorth(), ym = today().slice(0, 7), end = Cab.dayIn(ym, 31);
+        const L = k => Cab.list(k) || [];
+        const line = (name, sum, sub) => P.row(name, sub || "", M(sum));
+        const head = (name, sum) => `<div class="row"><b>${esc(name)}</b><b>${esc(M(sum))}</b></div>`;
+        const wallets = test => Object.keys(ws).filter(w => test(Cab.accMeta(w).type)).map(w => {
+            const c = Cab.walletCur(w);
+            return line(w, Cab.toMdl(ws[w], c), Cab.accMeta(w).type + (c === "MDL" ? "" : " · " + fmt(ws[w]) + " " + P.sign(w)));
+        }).join("");
+        const due = () => Cab.events(62).filter(e => e.pay && e.date <= end).map(e => line(e.title, e.amount, e.kind + " · " + P.date(e.date) + (e.overdue ? " · просрочено" : ""))).join("");
+        const ops = kind => {
+            const a = State.getOps().map(o => ({ o, n: Calc.normOp(o) })).filter(x => x.n && x.n.kind === kind && x.n.date >= ym + "-01" && x.n.date <= end)
+                .sort((x, y) => y.n.date.localeCompare(x.n.date));
+            const cats = {};
+            a.forEach(x => { const c = x.n.cat || "Без категории"; cats[c] = (cats[c] || 0) + Math.abs(x.n.amount); });
+            return "<p><b>По категориям</b></p>" + Object.keys(cats).sort((x, y) => cats[y] - cats[x]).map(c => line(c, cats[c])).join("") +
+                "<p><b>Все операции</b></p>" + a.map(x => line(x.n.cat || "Без категории", Math.abs(x.n.amount), [P.date(x.n.date), x.o.koshel, x.o.zametka].filter(Boolean).join(" · "))).join("");
+        };
+        const debts = () => L("kartki").filter(c => c.dolg > 0).map(c => line("Карта " + c.nazvanie, c.dolg)).join("") +
+            L("kredity").filter(k => k.ostatok > 0).map(k => line(k.nazvanie, k.ostatok, "Кредит")).join("") +
+            L("lombard").filter(b => b.ostatok > 0).map(b => line(b.nazvanie || b.name || "Залог", b.ostatok, "Ломбард")).join("") +
+            L("dolgi").filter(d => d.ostatok > 0 && d.napr === "Я должен").map(d => line(d.kto, Cab.toMdl(d.ostatok, d.val), "Долг")).join("");
+        const body = {
+            "Денежные средства": () => wallets(() => true),
+            "Свободные деньги": () => { const f = Cab.freeMoney(); return head("На счетах (без сберегательных)", f.liquid) + wallets(t => t !== "Сберегательный счёт") + head("Минус к оплате до конца месяца", f.due) + due(); },
+            "Наличные": () => wallets(t => t === "Наличные"),
+            "Банковские счета": () => wallets(t => t !== "Наличные" && t !== "Дебетовая карта"),
+            "Карты": () => wallets(t => t === "Дебетовая карта"),
+            "Задолженность": debts,
+            "Доходы за месяц": () => ops("income"),
+            "Расходы за месяц": () => ops("expense"),
+            "Активы": () => head("Деньги на счетах", n.money) + head("Накоплено на цели", n.goals) + head("Инвестиции", n.invest) + head("Имущество", n.property) + head("Должны мне", n.owedToMe),
+            "К оплате до конца месяца": due
+        };
+        const total = { "Денежные средства": n.money, "Свободные деньги": Cab.freeMoney().free, "Наличные": n.cash, "Банковские счета": n.bank, "Карты": n.cards, "Задолженность": n.debtTotal, "Активы": n.assets, "К оплате до конца месяца": Cab.freeMoney().due };
+        if (!(title in total)) { const r = Cab.report(ym + "-01", end); total[title] = title === "Доходы за месяц" ? r.income : r.expense; }
+        P.form(title + ": " + M(total[title]), [], null);
+        document.getElementById("fx").innerHTML = body[title]() || '<div class="mut">Записей нет</div>';
+    }
     P.add("home", el => {
+        const tile = (label, value, cls) => P.stat(label, value, cls, () => explain(label));
         Cab.snapshotWorth();
         const n = Cab.netWorth(), free = Cab.freeMoney(), ym = today().slice(0, 7);
         const r = Cab.report(ym + "-01", Cab.dayIn(ym, 31)), ev = Cab.events(30), goals = Cab.goals().slice(0, 3);
@@ -111,9 +152,9 @@
                 (n.noRate.length ? `<div class="bad">Нет курса для ${esc(n.noRate.join(", "))} — суммы в этой валюте не учтены</div>` : "")) +
             `<div class="quick">${quick.map(([i, t, fn]) => `<button ${P.on(fn)}><span>${i}</span>${t}</button>`).join("")}</div>` +
             courierCard() +
-            `<div class="grid">${P.stat("Денежные средства", M(n.money))}${P.stat("Свободные деньги", M(free.free), free.free < 0 ? "bad" : "ok")}` +
-            `${P.stat("Наличные", M(n.cash))}${P.stat("Банковские счета", M(n.bank))}${P.stat("Карты", M(n.cards))}${P.stat("Задолженность", M(n.debtTotal), n.debtTotal ? "bad" : "")}` +
-            `${P.stat("Доходы за месяц", M(r.income), "ok")}${P.stat("Расходы за месяц", M(r.expense))}${P.stat("Активы", M(n.assets))}${P.stat("К оплате до конца месяца", M(free.due))}</div>` +
+            `<div class="grid">${tile("Денежные средства", M(n.money))}${tile("Свободные деньги", M(free.free), free.free < 0 ? "bad" : "ok")}` +
+            `${tile("Наличные", M(n.cash))}${tile("Банковские счета", M(n.bank))}${tile("Карты", M(n.cards))}${tile("Задолженность", M(n.debtTotal), n.debtTotal ? "bad" : "")}` +
+            `${tile("Доходы за месяц", M(r.income), "ok")}${tile("Расходы за месяц", M(r.expense))}${tile("Активы", M(n.assets))}${tile("К оплате до конца месяца", M(free.due))}</div>` +
             P.card("Счета", P.rows(Object.keys(wallets).map(w => P.row(w, Cab.accMeta(w).type, fmt(wallets[w]) + " " + P.sign(w), () => { location.hash = "accounts"; }))), '<a href="#accounts">Управлять</a>') +
             P.card("Ближайшие события", P.rows(ev.slice(0, 8).map(eventRow), "На 30 дней ничего не запланировано"), '<a href="#calendar">Календарь</a>') +
             P.card("Финансовые цели", P.rows(goals.map(g => `<a class="row" href="app.html#goals"><span style="flex:1">${esc(g.name)}<div class="bar"><i style="width:${g.pct}%"></i></div></span><b>${g.pct}%</b></a>`), "Целей пока нет"), '<a href="#goals">Все</a>');
