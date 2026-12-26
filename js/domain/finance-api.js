@@ -44,7 +44,7 @@
         },
 
         // Трата (уменьшает баланс кошелька)
-        spend({ date, wallet, amount, category, sub, note, ref, addCategory, pm }) {
+        spend({ date, wallet, amount, category, sub, note, ref, addCategory, pm, util }) {
             amount = UI.r2(UI.num(amount));
             if (amount <= 0) throw new Error("Сумма должна быть больше нуля");
 
@@ -56,7 +56,7 @@
             State.setWallets(wallets);
             if (addCategory) ensureCat("expense", category);
 
-            return this._addOp({ data: stamp(date), tip: "Трата", summa: amount, koshel: wallet, kat: category, pod: this._podOk("expense", category, sub), zametka: note, baz: toBase(wallet, amount), ref, pm: pmOk(pm) });
+            return this._addOp({ data: stamp(date), tip: "Трата", summa: amount, koshel: wallet, kat: category, pod: this._podOk("expense", category, sub), zametka: note, baz: toBase(wallet, amount), ref, pm: pmOk(pm), util });
         },
 
         // Доход (увеличивает баланс кошелька)

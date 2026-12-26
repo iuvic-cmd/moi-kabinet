@@ -122,6 +122,11 @@
                 const I = obj("lombard_info"), due = Calc.lombard(ym).due;
                 add(monthly(I.den || 25, !(due > 0)), "Проценты ломбарду", "🥇 Ломбард", "#credits", due > 0 ? due : sum(lomb, b => b.ostatok) * num(I.stavka) / 100, true);
             }
+            if (global.Util) {
+                Util.due().forEach(b => { add(b.date, b.title, "🏠 Коммуналка", "#utility", b.amount, true); });
+                const m = Util.metersDue();
+                if (m.length) add(now, "Передать показания: " + m.map(x => x.name).join(", "), "🔢 Счётчики", "#utility");
+            }
             const dueMap = obj("cab_debt_due");
             list("dolgi").forEach(d => { if (d.ostatok > 0 && dueMap[d.id]) add(dueMap[d.id], (d.napr === "Я должен" ? "Вернуть: " : "Должен вернуть: ") + d.kto, "🤝 Долг", "#credits", this.toMdl(d.ostatok, d.val), d.napr === "Я должен"); });
             list("cab_tasks").forEach(t => {
@@ -190,6 +195,7 @@
             const extra = list("cab_oblig").filter(o => !o.done && o.next && o.next <= soon).map(o => ({
                 icon: "🧾", title: o.name, sum: this.toMdl(o.amount, this.walletCur(o.wallet)), date: o.next, late: o.next < today(), link: "app.html#oblig"
             }));
+            if (global.Util) Util.due().filter(b => b.date <= soon).forEach(b => extra.push({ icon: b.emoji, title: b.title, sum: b.amount, date: b.date, late: b.late, link: "app.html#utility" }));
             return Calc.paymentsDue().map(p => Object.assign({ link: "fin.html" }, p)).concat(extra);
         },
 
