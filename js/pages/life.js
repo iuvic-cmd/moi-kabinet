@@ -80,8 +80,6 @@
         P.form(w.id ? "Смена" : "Новая смена", [
             { k: "date", label: "Дата", type: "date", value: w.date || today() }, { k: "source", label: "Источник заработка", type: "select", value: w.source, opts: sources },
             { k: "newSource", label: "…или новый источник" },
-            { k: "start", label: "Начало смены", type: "time", value: w.start }, { k: "end", label: "Окончание", type: "time", value: w.end },
-            { k: "hours", label: "Часы (пусто — посчитать по времени)", type: "number", value: w.hours },
             { k: "orders", label: "Заказы (для «Курьер» берутся из «Учёта»)", type: "number", value: w.orders }, { k: "income", label: "Доход за смену (для «Курьер» — из «Учёта»)", type: "number", value: w.income },
             { k: "tips", label: "Чаевые и бонусы", type: "number", value: w.tips }, { k: "km", label: "Пробег, км (если нет в «Скутере»)", type: "number", value: w.km },
             { k: "fuelL", label: "Топливо, л (если нет в «Скутере»)", type: "number", value: w.fuelL }, { k: "fuelCost", label: "Топливо, лей (если нет в «Скутере»)", type: "number", value: w.fuelCost },
@@ -91,17 +89,52 @@
             if (v.newSource) v.source = v.newSource;
             delete v.newSource;
             ["orders", "income", "tips", "km", "fuelL", "fuelCost", "expenses"].forEach(k => { v[k] = UI.r2(num(v[k])); });
-            v.hours = v.hours === "" ? Cab.hoursBetween(v.start, v.end) : UI.r2(num(v.hours));
             Cab.save("cab_work", Object.assign(v, { id: w.id }));
         }, w.id ? [P.remove("cab_work", w.id, "смену")] : []);
     };
+    // Расшифровка плитки «Работы»: по дням за выбранный период
+    function explainWork(title, text, s, from, to) {
+        const M = P.money, inR = d => d >= from && d <= to;
+        const line = (name, value, sub) => P.row(name, sub || "", value);
+        const head = (name, value) => `<div class="row"><b>${name}</b><b>${value}</b></div>`;
+        const days = State.getDays() || {}, main = Object.keys(days).filter(inR).sort().reverse();
+        const logs = Cab.list("cab_work").filter(x => inR(x.date)), other = logs.filter(x => x.source !== Cab.MAIN_JOB);
+        const orders = d => num(days[d].night) + num(days[d].ap);
+        const income = () => main.filter(d => num(days[d].total)).map(d => line(P.date(d), M(num(days[d].total)), orders(d) + " зак.")).join("") +
+            other.filter(x => num(x.income)).map(x => line(P.date(x.date), M(x.income), x.source)).join("") + tips();
+        const tips = () => logs.filter(x => num(x.tips)).map(x => line(P.date(x.date), M(x.tips), "чаевые и бонусы")).join("");
+        const ops = State.getOps().map(Calc.normOp).filter(o => o && o.kind === "expense" && inR(o.date));
+        const fuels = State.getFuel().filter(f => inR(String(f.date)));
+        const fuelDates = new Set(fuels.map(f => String(f.date))), fuelOps = ops.filter(o => /Топливо/.test(o.cat || ""));
+        const kmAuto = Calc.kmDeltas().filter(d => inR(d.date));
+        const manual = (field, taken, fmtValue) => logs.filter(x => num(x[field]) && !(x.source === Cab.MAIN_JOB && taken.has(x.date))).map(x => line(P.date(x.date), fmtValue(x[field]), "из смены")).join("");
+        const costs = () => fuels.map(f => line(P.date(f.date), M(f.total != null ? f.total : f.amount), "заправка")).join("") +
+            fuelOps.filter(o => !fuelDates.has(o.date)).map(o => line(P.date(o.date), M(o.amount), o.cat)).join("") +
+            manual("fuelCost", new Set([...fuelDates, ...fuelOps.map(o => o.date)]), M) +
+            ops.filter(o => /Скутер/.test(o.cat || "") && !/Топливо/.test(o.cat || "")).map(o => line(P.date(o.date), M(o.amount), o.cat)).join("") +
+            logs.filter(x => num(x.expenses)).map(x => line(P.date(x.date), M(x.expenses), "прочие расходы")).join("");
+        const body = {
+            "Доход": income,
+            "Чистая прибыль": () => head("Доход", M(s.income)) + head("Минус расходы", M(s.costs)) + costs(),
+            "За заказ": () => head("Доход без чаевых", M(UI.r2(s.income - s.tips))) + head("Делим на заказы", fmt(s.orders)),
+            "Заказы": () => main.filter(orders).map(d => line(P.date(d), orders(d) + " зак.", M(num(days[d].total)))).join("") +
+                other.filter(x => num(x.orders)).map(x => line(P.date(x.date), x.orders + " зак.", x.source)).join(""),
+            "Чаевые и бонусы": tips,
+            "Расходы": costs,
+            "Пробег, км": () => kmAuto.map(d => line(P.date(d.date), fmt(d.km) + " км")).join("") + manual("km", new Set(kmAuto.map(d => d.date)), v => fmt(v) + " км"),
+            "Топливо, л": () => fuels.map(f => line(P.date(f.date), fmt(f.liters) + " л", M(f.total != null ? f.total : f.amount))).join("") + manual("fuelL", fuelDates, v => fmt(v) + " л")
+        };
+        P.form(title + ": " + text, [], null);
+        document.getElementById("fx").innerHTML = body[title]() || '<div class="mut">Записей нет</div>';
+    }
     P.add("work", el => {
         const [from, to] = Cab.period(wp), s = Cab.workStats(from, to), logs = Cab.list("cab_work").sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30);
+        const tile = (label, value, cls) => P.stat(label, value, cls, () => explainWork(label, value, s, from, to));
         el.innerHTML = P.head("Работа", `${P.date(from)} — ${P.date(to)}`, "more") + P.chips([["day", "День"], ["week", "Неделя"], ["month", "Месяц"], ["year", "Год"]], wp, k => { wp = k; P.render(); }) +
-            `<div class="grid">${P.stat("Доход", M(s.income), "ok")}${P.stat("Чистая прибыль", M(s.net))}${P.stat("В час", s.perHour ? M(s.perHour) : "нет часов")}${P.stat("За заказ", M(s.perOrder))}` +
-            `${P.stat("Часы", fmt(s.hours))}${P.stat("Заказы", fmt(s.orders))}${P.stat("Чаевые и бонусы", M(s.tips))}${P.stat("Расходы", M(s.costs))}${P.stat("Пробег, км", fmt(s.km))}${P.stat("Топливо, л", fmt(s.fuelL))}</div>` +
+            `<div class="grid">${tile("Доход", M(s.income), "ok")}${tile("Чистая прибыль", M(s.net))}${tile("За заказ", M(s.perOrder))}` +
+            `${tile("Заказы", fmt(s.orders))}${tile("Чаевые и бонусы", M(s.tips))}${tile("Расходы", M(s.costs))}${tile("Пробег, км", fmt(s.km))}${tile("Топливо, л", fmt(s.fuelL))}</div>` +
             P.button("➕ Записать смену", () => P.workForm(), "pri") +
-            P.card("Смены", P.rows(logs.map(w => P.row(P.date(w.date) + " · " + w.source, `${w.start || ""}${w.end ? "–" + w.end : ""} · ${fmt(w.hours)} ч${w.km ? " · " + fmt(w.km) + " км" : ""}`, w.source === Cab.MAIN_JOB ? (w.tips ? "+" + fmt(w.tips) : "") : fmt(w.income + w.tips), () => P.workForm(w))), "Смены с часами и расходами ещё не записаны")) +
+            P.card("Смены", P.rows(logs.map(w => P.row(P.date(w.date) + " · " + w.source, w.km ? fmt(w.km) + " км" : "", w.source === Cab.MAIN_JOB ? (w.tips ? "+" + fmt(w.tips) : "") : fmt(w.income + w.tips), () => P.workForm(w))), "Дополнительные смены и расходы ещё не записаны")) +
             `<div class="mut">Топливо, пробег и обслуживание берутся из «Скутера» автоматически, вводить их в смене не нужно. Статистика не меняет остатки счетов: полученные деньги записывайте доходом.</div><a class="bt" href="today.html">＋ Заказы за сегодня</a><a class="bt" href="index.html">График смен и зарплата</a>`;
     });
 
