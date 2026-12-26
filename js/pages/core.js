@@ -7,7 +7,7 @@
     let current = "", saveHandler = null, actions = [];
     // Какой вкладке принадлежит раздел app.html
     const HUB_PAGES = { courier: ["work"], money: ["history", "accounts", "credits", "oblig", "utility", "invest", "analytics"], life: ["calendar", "goals", "auto", "health", "property", "docs"], more: ["data", "security", "print"] };
-    const HUB_FILES = { money: "fin.html", courier: "index.html" };
+    const HUB_FILES = { money: "fin.html", courier: "index.html", more: "settings.html" };
     const hubOf = page => Object.keys(HUB_PAGES).find(h => HUB_PAGES[h].includes(page)) || page;
 
     const Pages = {
