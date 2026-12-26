@@ -39,3 +39,4 @@ h1{font-size:24px;margin-bottom:4px}
 .cal button em{display:block;font-style:normal;font-size:8px;line-height:6px;color:var(--accent);height:6px}.cal button.sel em{color:#fff}
 .tbl{overflow-x:auto}.tbl table{border-collapse:collapse;font-size:12px;width:100%}.tbl td{border:1px solid var(--border);padding:4px 6px;white-space:nowrap}
 @media print{.tabbar,.noprint,#sndMute{display:none!important}body{background:#fff;color:#000}.card{border:0}}
+#sh input[type=date]{-webkit-appearance:none;appearance:none;display:block;max-width:100%;min-height:42px}
