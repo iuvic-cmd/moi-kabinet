@@ -292,10 +292,15 @@
       if (!legacy && !part) {
         AppStorage.keys().forEach(n => { if (!/^(snap_|backup_)/.test(n) && !((PREFIX + n) in data)) AppStorage.remove(n); });
       }
-      if (part && (PREFIX + "ops") in data) data[PREFIX + "ops"] = Backup.mergeOps(AppStorage.get("ops", []), data[PREFIX + "ops"]);
+      if (part && (PREFIX + "ops") in data) {
+        const remap = new Map();
+        data[PREFIX + "ops"] = Backup.mergeOps(AppStorage.get("ops", []), data[PREFIX + "ops"], remap);
+        if (remap.size) keys.forEach(k => { if (k !== PREFIX + "ops") Backup.remapRefs(data[k], remap); });
+      }
       const bk = PREFIX + "budget_own";
       if (part && bk in data) data[bk] = Object.assign({}, AppStorage.get("budget_own", {}), data[bk]);
       keys.forEach(k => localStorage.setItem(k, JSON.stringify(data[k])));
+      AppStorage.discardPending(keys.map(k => k.slice(PREFIX.length)));
       const warn = failed.length ? ` Не разобрано: ${failed.join(", ")}.` : "";
       document.getElementById("importStatus").textContent = `Импортировано ключей: ${keys.length}.${warn}`;
       Notify.show(`✅ Импортировано ключей: ${keys.length}. Перезагрузка...`);
@@ -350,6 +355,7 @@
   function resetAllData() {
     if (!confirm("ВНИМАНИЕ! Удалить ВСЕ данные приложения?")) return;
     if (!Backup.ensureSnapshot()) return;
+    AppStorage.discardPending();
     Object.keys(localStorage).forEach(key => {
       if (key.startsWith(PREFIX) && !key.startsWith(PREFIX + "snap_")) localStorage.removeItem(key);
     });
