@@ -2,7 +2,7 @@
 const vm = require("vm"), fs = require("fs"), path = require("path");
 const ROOT = path.join(__dirname, "..");
 const ORDER = ["js/lib/storage.js", "js/lib/ui.js", "js/lib/backup.js", "js/domain/state.js", "js/domain/tariff.js",
-    "js/domain/migrate.js", "js/domain/schedule.js", "js/domain/report.js", "js/domain/scooter.js", "js/domain/plan.js", "js/domain/selectors.js", "js/domain/finance-api.js", "js/domain/cabinet.js", "js/domain/integrity.js"];
+    "js/domain/migrate.js", "js/domain/schedule.js", "js/domain/report.js", "js/domain/scooter.js", "js/domain/plan.js", "js/domain/selectors.js", "js/domain/finance-api.js", "js/domain/cabinet.js", "js/domain/utility.js", "js/domain/integrity.js"];
 
 function makeLocalStorage() {
     const m = new Map();

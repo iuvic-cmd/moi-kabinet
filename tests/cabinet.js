@@ -101,5 +101,43 @@ test("срочные платежи смены включают обязател
     const e = env(); e.run(`Cab.save("cab_oblig",{name:"Интернет",amount:200,wallet:"Карта",next:"2026-12-03"}); Cab.save("cab_oblig",{name:"Потом",amount:1,wallet:"Карта",next:"2026-12-20"})`);
     assert.deepStrictEqual(json(e, "Cab.dueNow().map(x=>x.title)"), ["Интернет"]);
 });
+test("коммуналка: оплата пишет расход один раз; отмена в «Финансах» возвращает долг", () => {
+    const e = env(); e.run(`var id = Util.saveBill({type:"water",amount:"120,5",period:"2026-12"})`);
+    assert.strictEqual(e.run("Cab.events(62).filter(x=>x.link==='#utility'&&x.pay).length"), 1);
+    assert.strictEqual(e.run("Cab.freeMoney().free"), 5879.5);
+    e.run(`var op = Util.pay(id,{wallet:"Карта"})`);
+    assert.strictEqual(e.run(`State.getWallets()["Карта"]`), 4879.5);
+    assert.strictEqual(e.run("Cab.freeMoney().free"), 5879.5);
+    assert.throws(() => e.run(`Util.pay(id,{wallet:"Карта"})`));
+    e.run("FinanceAPI.undo(op)");
+    assert.strictEqual(e.run("Util.bills()[0].isPaid"), false);
+    e.run(`Util.pay(id,{wallet:"Карта"}); Util.unpay(id)`);
+    assert.strictEqual(e.run(`State.getWallets()["Карта"]`), 5000);
+});
+test("коммуналка: перенос копии без расходов и без дублей; показания не убывают", () => {
+    const e = env(); e.run(`var src = {payments:[{id:"p",type:"gas",amount:300,period:"2026-11",isPaid:true,paidAt:"2026-11-20T10:00:00Z"}],meters:[{id:"m",name:"Газ",unit:"м³"}],readings:[{id:"r",meterId:"m",value:10,date:"2026-11-15"}]}`);
+    assert.deepStrictEqual(json(e, "Util.importData(src)"), { bills: 1, meters: 1, readings: 1 });
+    assert.deepStrictEqual(json(e, "Util.importData(src)"), { bills: 0, meters: 0, readings: 0 });
+    assert.strictEqual(e.run("State.getOps().length"), 0);
+    assert.throws(() => e.run(`Util.saveReading({meterId:"m",value:"5",date:"2026-12-01"})`));
+    e.run(`Util.saveReading({meterId:"m",value:"14,5",date:"2026-12-01"})`);
+    assert.strictEqual(e.run(`Util.readings("m")[1].delta`), 4.5);
+});
+
+
+test("коммуналка: нет двойного платежа и удаления чужой операции", () => {
+    const e = env(); e.run(`var a = Util.saveBill({type:"water",amount:100,period:"2026-12"}); var op = Util.pay(a,{wallet:"Карта"})`);
+    assert.throws(() => e.run(`Util.saveBill({type:"water",amount:100,period:"2026-12"})`));
+    assert.throws(() => e.run(`Util.saveBill({id:a,type:"water",amount:150,period:"2026-12"})`));
+    e.run(`FinanceAPI.undo(op); FinanceAPI.spend({wallet:"Карта",amount:7,category:"Прочее",addCategory:true})`);
+    assert.strictEqual(e.run("Util.bills()[0].isPaid"), false);
+    e.run("Util.unpay(a)");
+    assert.strictEqual(e.run("State.getOps().length"), 1);
+    e.run(`FinanceAPI.spend({wallet:"Карта",amount:100,category:"💡 Коммуналка",addCategory:true})`);
+    assert.strictEqual(e.run(`Util.similar(Util.bills()[0]).length`), 1);
+    assert.strictEqual(e.run(`Util.importData({payments:[{id:"z",type:"water",amount:100,period:"2026-12"}]}).bills`), 0);
+});
+
+
 console.log(`\n${ok} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
