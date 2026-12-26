@@ -88,24 +88,35 @@
         return `<a class="row" href="${href}"><span>${esc(e.title)}<small>${esc(e.kind)} · ${e.overdue ? "просрочено, " : ""}${P.date(e.date)}</small></span><b class="${e.overdue ? "bad" : ""}">${e.amount ? fmt(e.amount) : ""}</b></a>`;
     }
     P.eventRow = eventRow;
+    // Смена и скутер на Главной: только показ, записываются они в today.html и cash.html
+    function courierCard() {
+        const day = (State.getDays() || {})[today()], month = Calc.month(today().slice(0, 7)), s = Cab.scooter();
+        const link = (href, title, sub, right) => `<a class="row" href="${href}"><span>${esc(title)}<small>${esc(sub)}</small></span><b>${esc(right)}</b></a>`;
+        return P.card("Смена сегодня",
+            link("today.html", day ? Cab.DAY_TYPES[day.type] || day.type : "День не задан",
+                `${day ? num(day.night) + num(day.ap) : 0} зак. сегодня · за месяц ${month.totalOrders} зак. / ${fmt(month.salary)} лей`, M(day ? num(day.total) : 0)) +
+            (s.has ? link(s.needMileage ? "cash.html#mileage" : "cash.html", s.needMileage ? "📏 Запишите пробег за смену" : "🛵 Скутер",
+                `одометр ${fmt(s.odo)} км · за 7 дней ${fmt(s.week)} км${s.due.length ? " · требует внимания: " + s.due.length : ""}`, "›") : ""),
+            '<a href="today.html">Открыть</a>');
+    }
     P.add("home", el => {
         Cab.snapshotWorth();
         const n = Cab.netWorth(), free = Cab.freeMoney(), ym = today().slice(0, 7);
         const r = Cab.report(ym + "-01", Cab.dayIn(ym, 31)), ev = Cab.events(30), goals = Cab.goals().slice(0, 3);
         const quick = [["➕", "Доход", () => opForm("Доход")], ["➖", "Расход", () => opForm("Трата")], ["🔄", "Перевод", transferForm], ["🤝", "Долг", debtForm],
-            ["🧾", "Платёж", () => obligForm()], ["✅", "Задача", () => P.taskForm()], ["🎯", "Цель", () => P.goalForm()], ["🛵", "Смена", () => P.workForm()]];
+            ["🧾", "Платёж", () => obligForm()], ["✅", "Задача", () => P.taskForm()], ["🎯", "Цель", () => P.goalForm()], ["🛵", "Смена", () => { location.href = "today.html"; }]];
         const wallets = State.getWallets();
         el.innerHTML = P.head("Мой кабинет", new Date().toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" })) +
             P.card("Чистый капитал", `<div class="big ${n.net < 0 ? "bad" : ""}">${M(n.net)}</div><div class="mut">Активы ${fmt(n.assets)} − обязательства ${fmt(n.debtTotal)}</div>` +
                 (n.noRate.length ? `<div class="bad">Нет курса для ${esc(n.noRate.join(", "))} — суммы в этой валюте не учтены</div>` : "")) +
             `<div class="quick">${quick.map(([i, t, fn]) => `<button ${P.on(fn)}><span>${i}</span>${t}</button>`).join("")}</div>` +
+            courierCard() +
             `<div class="grid">${P.stat("Денежные средства", M(n.money))}${P.stat("Свободные деньги", M(free.free), free.free < 0 ? "bad" : "ok")}` +
             `${P.stat("Наличные", M(n.cash))}${P.stat("Банковские счета", M(n.bank))}${P.stat("Карты", M(n.cards))}${P.stat("Задолженность", M(n.debtTotal), n.debtTotal ? "bad" : "")}` +
             `${P.stat("Доходы за месяц", M(r.income), "ok")}${P.stat("Расходы за месяц", M(r.expense))}${P.stat("Активы", M(n.assets))}${P.stat("К оплате до конца месяца", M(free.due))}</div>` +
             P.card("Счета", P.rows(Object.keys(wallets).map(w => P.row(w, Cab.accMeta(w).type, fmt(wallets[w]) + " " + P.sign(w), () => { location.hash = "accounts"; }))), '<a href="#accounts">Управлять</a>') +
             P.card("Ближайшие события", P.rows(ev.slice(0, 8).map(eventRow), "На 30 дней ничего не запланировано"), '<a href="#calendar">Календарь</a>') +
-            P.card("Финансовые цели", P.rows(goals.map(g => `<a class="row" href="app.html#goals"><span style="flex:1">${esc(g.name)}<div class="bar"><i style="width:${g.pct}%"></i></div></span><b>${g.pct}%</b></a>`), "Целей пока нет"), '<a href="#goals">Все</a>') +
-            `<a class="bt" href="today.html">🛵 Рабочий день курьера (заказы и зарплата)</a>`;
+            P.card("Финансовые цели", P.rows(goals.map(g => `<a class="row" href="app.html#goals"><span style="flex:1">${esc(g.name)}<div class="bar"><i style="width:${g.pct}%"></i></div></span><b>${g.pct}%</b></a>`), "Целей пока нет"), '<a href="#goals">Все</a>');
     });
 
     /* ---------- История ---------- */

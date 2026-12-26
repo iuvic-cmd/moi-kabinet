@@ -12,7 +12,8 @@
         el.innerHTML = P.head("Ещё", "Все разделы") +
             g("Деньги", [["🕘", "История операций", "#history"], ["👛", "Счета и наличные", "#accounts"], ["💳", "Кредиты и долги", "#credits"], ["🧾", "Обязательства", "#oblig"],
                 ["💰", "Бюджет", "budget-year.html"], ["📈", "Инвестиции", "#invest"], ["📊", "Аналитика", "#analytics"]]) +
-            g("Жизнь", [["🛵", "Работа", "#work"], ["📦", "Учёт смен и зарплата", "index.html"], ["🚗", "Автомобиль", "#auto"], ["🛠", "Скутер", "cash.html"], ["❤️", "Здоровье и привычки", "#health"],
+            g("Курьер", [["🏠", "Смена сегодня", "today.html"], ["📦", "График смен и зарплата", "index.html"], ["🛵", "Скутер", "cash.html"], ["💼", "Статистика работы", "#work"], ["📈", "Отчёты по месяцам и году", "stats.html"]]) +
+            g("Жизнь", [["🚗", "Транспорт", "#auto"], ["❤️", "Здоровье и привычки", "#health"],
                 ["🧰", "Покупки и имущество", "#property"], ["📋", "План месяца", "plan.html"], ["🗂", "Документы", "#docs"]]) +
             g("Система", [["⇅", "Импорт и экспорт", "#data"], ["🔐", "Безопасность и копии", "#security"], ["⚙️", "Настройки", "settings.html"]]);
     });
@@ -82,8 +83,8 @@
             { k: "start", label: "Начало смены", type: "time", value: w.start }, { k: "end", label: "Окончание", type: "time", value: w.end },
             { k: "hours", label: "Часы (пусто — посчитать по времени)", type: "number", value: w.hours },
             { k: "orders", label: "Заказы (для «Курьер» берутся из «Учёта»)", type: "number", value: w.orders }, { k: "income", label: "Доход за смену (для «Курьер» — из «Учёта»)", type: "number", value: w.income },
-            { k: "tips", label: "Чаевые и бонусы", type: "number", value: w.tips }, { k: "km", label: "Пробег, км", type: "number", value: w.km },
-            { k: "fuelL", label: "Топливо, л", type: "number", value: w.fuelL }, { k: "fuelCost", label: "Топливо, лей", type: "number", value: w.fuelCost },
+            { k: "tips", label: "Чаевые и бонусы", type: "number", value: w.tips }, { k: "km", label: "Пробег, км (если нет в «Скутере»)", type: "number", value: w.km },
+            { k: "fuelL", label: "Топливо, л (если нет в «Скутере»)", type: "number", value: w.fuelL }, { k: "fuelCost", label: "Топливо, лей (если нет в «Скутере»)", type: "number", value: w.fuelCost },
             { k: "expenses", label: "Прочие рабочие расходы, лей", type: "number", value: w.expenses }, { k: "note", label: "Комментарий", value: w.note }
         ], v => {
             if (!v.date) throw new Error("Укажите дату");
@@ -100,8 +101,8 @@
             `<div class="grid">${P.stat("Доход", M(s.income), "ok")}${P.stat("Чистая прибыль", M(s.net))}${P.stat("В час", s.perHour ? M(s.perHour) : "нет часов")}${P.stat("За заказ", M(s.perOrder))}` +
             `${P.stat("Часы", fmt(s.hours))}${P.stat("Заказы", fmt(s.orders))}${P.stat("Чаевые и бонусы", M(s.tips))}${P.stat("Расходы", M(s.costs))}${P.stat("Пробег, км", fmt(s.km))}${P.stat("Топливо, л", fmt(s.fuelL))}</div>` +
             P.button("➕ Записать смену", () => P.workForm(), "pri") +
-            P.card("Смены", P.rows(logs.map(w => P.row(P.date(w.date) + " · " + w.source, `${w.start || ""}${w.end ? "–" + w.end : ""} · ${fmt(w.hours)} ч · ${fmt(w.km)} км`, w.source === Cab.MAIN_JOB ? (w.tips ? "+" + fmt(w.tips) : "") : fmt(w.income + w.tips), () => P.workForm(w))), "Смены с часами и расходами ещё не записаны")) +
-            `<div class="mut">Статистика не меняет остатки счетов: полученные деньги записывайте доходом.</div><a class="bt" href="today.html">＋ Заказы за сегодня</a><a class="bt" href="index.html">График смен и зарплата</a>`;
+            P.card("Смены", P.rows(logs.map(w => P.row(P.date(w.date) + " · " + w.source, `${w.start || ""}${w.end ? "–" + w.end : ""} · ${fmt(w.hours)} ч${w.km ? " · " + fmt(w.km) + " км" : ""}`, w.source === Cab.MAIN_JOB ? (w.tips ? "+" + fmt(w.tips) : "") : fmt(w.income + w.tips), () => P.workForm(w))), "Смены с часами и расходами ещё не записаны")) +
+            `<div class="mut">Топливо, пробег и обслуживание берутся из «Скутера» автоматически, вводить их в смене не нужно. Статистика не меняет остатки счетов: полученные деньги записывайте доходом.</div><a class="bt" href="today.html">＋ Заказы за сегодня</a><a class="bt" href="index.html">График смен и зарплата</a>`;
     });
 
     /* ---------- Автомобиль ---------- */
@@ -133,14 +134,17 @@
         }, r.id ? [P.remove("cab_car_log", r.id, "запись (расход в «Финансах» останется)")] : []);
     }
     P.add("auto", el => {
-        const cars = Cab.list("cab_cars");
-        el.innerHTML = P.head("Автомобиль", "Обслуживание, топливо и стоимость владения", "more") + cars.map(c => {
+        const cars = Cab.list("cab_cars"), s = Cab.scooter();
+        const scooter = P.card("Скутер", (s.has ? `<div class="grid">${P.stat("Одометр, км", fmt(s.odo))}${P.stat("За 7 дней, км", fmt(s.week))}${P.stat("Расход, л/100 км", s.l100 ? s.l100.toFixed(2) : "—")}${P.stat("Топливо на 1 км", s.perKm ? M(UI.r2(s.perKm)) : "—")}</div>` +
+            P.rows(s.due.map(P.eventRow), "Менять и оплачивать пока нечего") : '<div class="mut">Пока нет данных: задайте пробег при покупке.</div>') +
+            `<a class="bt pri" href="cash.html#mileage">📏 Пробег за день</a><a class="bt" href="cash.html#fuel">⛽ Заправка</a>`, '<a href="cash.html">Открыть</a>');
+        el.innerHTML = P.head("Транспорт", "Обслуживание, топливо и стоимость владения", "more") + scooter + cars.map(c => {
             const s = Cab.carStats(c);
             return P.card(`${c.name} ${c.plate || ""}`, `<div class="mut">${[c.year, c.fuel, fmt(s.km) + " км", c.bought ? "куплен " + P.date(c.bought) : "", c.insurance ? "страховка до " + P.date(c.insurance) : "", c.docs ? "документы до " + P.date(c.docs) : ""].filter(Boolean).map(esc).join(" · ")}</div>` +
                 `<div class="grid" style="margin-top:8px">${P.stat("Расход, л/100 км", s.per100 || "—")}${P.stat("Стоимость км", s.perKm ? M(s.perKm) : "—")}${P.stat("Топливо", M(s.fuelCost))}${P.stat("Обслуживание", M(s.service))}${P.stat("Стоимость владения", M(s.ownership))}</div>` +
                 P.button("➕ Заправка / обслуживание", () => carLog(c), "pri") + P.rows(s.log.slice(0, 15).map(r => P.row(r.type, `${P.date(r.date)}${r.km ? " · " + fmt(r.km) + " км" : ""}${r.note ? " · " + r.note : ""}`, fmt(r.cost), () => carLog(c, r))), "Записей нет"),
                 `<a href="#auto" ${P.on(() => carForm(c))}>Изменить</a>`);
-        }).join("") + P.button("➕ Добавить автомобиль", () => carForm()) + `<a class="bt" href="cash.html">🛵 Учёт скутера</a>`;
+        }).join("") + P.button("➕ Добавить автомобиль", () => carForm());
     });
 
     /* ---------- Здоровье и привычки ---------- */
