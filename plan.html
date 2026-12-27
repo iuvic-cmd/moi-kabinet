@@ -666,11 +666,12 @@
   }
   function closeTaskModal() { $("taskModal").classList.remove("on"); editingTaskId = null; }
   function saveTask() {
-    const title = $("tTitle").value.trim();
+    let title = $("tTitle").value.trim();
     if (!title) { $("tErr").textContent = "Введите название"; return; }
     const f = editingTaskId ? findTask(editingTaskId) : null;
     if (editingTaskId && !f) { closeTaskModal(); return; }
     const plan = Math.max(0, Math.round(num($("tPlan").value)));
+    if (!f || title !== f.task.title) title = Dict.fix(title);
     let sec = P.sections.find(s => s.key === $("tSection").value);
     if (!sec) {
       const nm = prompt("Название нового блока:", "Мой блок");
@@ -780,6 +781,8 @@
   ensureRollover();
   saveAll();
   viewYm = curYm();
+  const asked = location.hash.slice(1);   // plan.html#2028-01 открывает этот месяц
+  if (/^\d{4}-\d{2}$/.test(asked) && plans[asked]) viewYm = asked;
   render();
 </script>
 </body>

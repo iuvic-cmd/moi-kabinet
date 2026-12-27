@@ -82,15 +82,18 @@ const SH = ["Янв","Фев","Мар","Апр","Май","Июн","Июл","Ав
 const sg = v => (v < 0 ? "−" : "") + fmt(Math.abs(Math.round(v)));
 const ymTitle = m => MONTHS[+m.slice(5, 7) - 1] + " " + m.slice(0, 4);
 const now = UI.date.month();
-let ym = now.slice(0, 4) === String(YB.YEAR) ? now : YB.ymOf(0);
+// любой год: открываем текущий месяц, а если на него бюджета нет — ближайший следующий с бюджетом
+const months = Object.keys(AppStorage.get("budget_own", {}) || {}).sort();
+let ym = months.find(m => m >= now) || months[months.length - 1] || now;
+const year = () => ym.slice(0, 4);
+const ymOf = k => year() + "-" + String(k + 1).padStart(2, "0");
 const line = (t, v, cls, sub, done) => `<div class="row${done ? " done" : ""}"><div>${t}${sub ? `<div class="mut">${sub}</div>` : ""}</div><b class="${cls || ""}">${v}</b></div>`;
 function render() {
   $("ttl").textContent = ymTitle(ym);
   const own = (AppStorage.get("budget_own", {}) || {})[ym];
   let h = "";
-  if (ym.slice(0, 4) !== String(YB.YEAR) || !own) {
-    h = `<div class="card"><h2>Годовой бюджет — ${YB.YEAR} год</h2><div class="mut">На этот месяц бюджета нет. Импортируйте файл бюджета в «Настройках» или заполните <a href="budget-own.html">конструктор бюджета</a>.</div></div>
-      <button class="btn btn-primary" onclick="ym=YB.ymOf(0);render()">Открыть январь ${YB.YEAR}</button>`;
+  if (!own) {
+    h = `<div class="card"><h2>Бюджет на ${esc(ymTitle(ym))}</h2><div class="mut">На этот месяц бюджета нет. Импортируйте файл бюджета в «Настройках» или заполните <a href="budget-own.html">конструктор бюджета</a>.</div></div>`;
     $("app").innerHTML = h; return;
   }
   const T = YB.totals(ym), isCur = ym === now;
@@ -108,7 +111,7 @@ function render() {
   const d = own.blocks, tot = t => d.filter(b => b.type === t).reduce((s, b) => s + b.items.reduce((a, it) => a + (+it.plan || 0), 0), 0);
   h += `<div class="card"><h2>План месяца</h2>
     ${line("💵 Доходы", sg(T.in))}${line("💳 Платежи (котёл, долги)", sg(-T.out))}${line("🍽 Жизнь", sg(-T.live))}${T.save ? line("🛡 В подушку", sg(-T.save)) : ""}
-    ${line("🏦 Накопится с начала года (по плану)", fmt(Math.round(SH.reduce((s, n, k) => s + (YB.ymOf(k) <= ym ? (YB.totals(YB.ymOf(k)) || {}).save || 0 : 0), 0))))}
+    ${line("🏦 Накопится с начала года (по плану)", fmt(Math.round(SH.reduce((s, n, k) => s + (ymOf(k) <= ym ? (YB.totals(ymOf(k)) || {}).save || 0 : 0), 0))))}
     ${T.take ? line("💰 Из накоплений", "+" + fmt(Math.round(T.take)), "g") : ""}
     ${line("＝ Остаётся", sg(T.free), T.free < 0 ? "r" : "g", T.free < 0 ? YB.cushion(AppStorage.get("budget_own", {}), ym).bal > 0 ? "месяц в минус — можно взять из накоплений в конструкторе" : "месяц в минус, накоплений не хватает" : "")}</div>`;
   d.filter(b => b.type !== "save").forEach(b => {
@@ -116,9 +119,9 @@ function render() {
   });
   const all = AppStorage.get("budget_own", {}) || {}, md = own.model;
   if (md) h += `<div class="card"><h2>Итог месяца по модели</h2>${line("Долги на конец месяца", fmt(md.debt), "", "на 1 января " + fmt(md.debtStart))}${line("Деньги на конец месяца", fmt(md.cash))}</div>`;
-  h += `<div class="card"><h2>Весь ${YB.YEAR} год</h2><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;text-align:right">
+  h += `<div class="card"><h2>Весь ${year()} год</h2><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;text-align:right">
     <tr class="mut"><td style="text-align:left">Мес</td><td>Свободно</td><td>Долги</td></tr>${SH.map((n, k) => {
-      const key = YB.ymOf(k), t = YB.totals(key), m = (all[key] || {}).model;
+      const key = ymOf(k), t = YB.totals(key), m = (all[key] || {}).model;
       return t ? `<tr style="border-top:1px solid var(--border);${key === ym ? "font-weight:700" : ""}" onclick="ym='${key}';render()"><td style="text-align:left;padding:6px 0">${n}</td><td class="${t.free < 0 ? "r" : ""}">${sg(t.free)}</td><td>${m ? fmt(m.debt) : "—"}</td></tr>` : "";
     }).join("")}</table></div></div>`;
   h += `<a class="btn btn-line" href="budget-own.html" style="display:block;text-align:center;text-decoration:none">✏️ Править в конструкторе бюджета</a>`;

@@ -58,6 +58,7 @@ label{font-size:13px;color:var(--text-dim);display:block;margin-top:6px}
 <script src="js/lib/pin.js"></script>
 <script src="js/lib/backup.js"></script>
 <script src="js/domain/state.js"></script>
+<script src="js/domain/dict.js"></script>
 <script src="js/domain/migrate.js"></script>
 <script>Schema.run();</script>
 <script src="js/domain/selectors.js"></script>
@@ -387,7 +388,7 @@ function cat(){
   return innerNav()+back("Категории")+`<style>.catblk{margin:2px 0 10px}.cathd{border-top:0!important;padding:8px 0}.catsub{margin-left:12px;padding:7px 0 7px 12px;border-top:0!important;border-left:2px solid var(--border);font-size:14px}.catplus{width:34px;height:30px;border:1px solid var(--border);border-radius:9px;background:var(--panel);color:var(--text);font-size:18px;line-height:1}</style>`+
     L("Траты",S.kat_trat)+L("Доходы",S.kat_dohodov)+`<button class="bt pri" onclick="newC()">Добавить категорию</button><button class="bt" onclick="seedCats()">📥 Стандартный набор (добавить недостающее)</button>`}
 function seedCats(){ask("Добавить стандартный набор категорий и подкатегорий (Продукты, Транспорт, Коммуналка и др.)? Ваши категории, названия и операции не изменятся и не удалятся — добавится только то, чего ещё нет.",()=>{try{const r=FinanceAPI.categoriesSeed();load();closeSheet();render();toast("Добавлено: категорий "+r.categories+", подкатегорий "+r.subs)}catch(e){closeSheet();err(e)}})}
-function newC(){mini("Новая категория",[["t","Тип",["Траты","Доходы"]],["n","Название"]],v=>{FinanceAPI.categoryAdd(v.t==="Траты"?"expense":"income",v.n);load()})}
+function newC(){mini("Новая категория",[["t","Тип",["Траты","Доходы"]],["n","Название"]],v=>{const tr=v.t==="Траты",known=tr?S.kat_trat:S.kat_dohodov,n=Dict.fix(v.n.trim(),known);if(!known.includes(n))FinanceAPI.categoryAdd(tr?"expense":"income",n);load()})}
 function chC(t,i){const tr=t==="Т",kind=tr?"expense":"income",a=tr?S.kat_trat:S.kat_dohodov,o=a[i],tip=tr?"Трата":"Доход",others=a.filter(x=>x!==o);
   const fx=tr&&(S.kat_fixed||[]).includes(o),fxItem=tr?[["📌 Обязательный платёж: "+(fx?"включён → выключить":"выключен → включить"),()=>{try{FinanceAPI.categoryFixedSet(o,!fx);load();closeSheet();render()}catch(e){closeSheet();err(e)}}]]:[];
   mm("«"+esc(o)+"»",[["✏️ Переименовать",()=>chC2(t,i)],["➕ Подкатегория",()=>newS(t,i)]].concat(fxItem,[["🗑 Удалить",()=>{
@@ -397,7 +398,7 @@ function chC(t,i){const tr=t==="Т",kind=tr?"expense":"income",a=tr?S.kat_trat:S
 /* подкатегории: добавить / переименовать / удалить (операции остаются в категории) */
 const catOf=(t,i)=>(t==="Т"?S.kat_trat:S.kat_dohodov)[i];
 function newS(t,i){const o=catOf(t,i),kind=t==="Т"?"expense":"income";
-  mini("Новая подкатегория в «"+esc(o)+"»",[["n","Название"]],v=>{FinanceAPI.subAdd(kind,o,v.n);load()})}
+  mini("Новая подкатегория в «"+esc(o)+"»",[["n","Название"]],v=>{const known=subsOf(kind,o),n=Dict.fix(v.n,known);if(!known.includes(n))FinanceAPI.subAdd(kind,o,n);load()})}
 function chS(t,i,j){const o=catOf(t,i),kind=t==="Т"?"expense":"income",p=subsOf(kind,o)[j];if(p===undefined)return;
   mm("↳ «"+esc(p)+"» · "+esc(o),[["✏️ Переименовать",()=>mini("Подкатегория «"+esc(p)+"»",[["n","Новое название",null,p]],v=>{FinanceAPI.subRename(kind,o,p,v.n);load()})],
     ["🗑 Удалить",()=>{const tip=t==="Т"?"Трата":"Доход",n=ops().filter(z=>z.tip===tip&&z.kat===o&&z.pod===p).length;
