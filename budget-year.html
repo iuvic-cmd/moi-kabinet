@@ -108,6 +108,7 @@ function render() {
   const d = own.blocks, tot = t => d.filter(b => b.type === t).reduce((s, b) => s + b.items.reduce((a, it) => a + (+it.plan || 0), 0), 0);
   h += `<div class="card"><h2>План месяца</h2>
     ${line("💵 Доходы", sg(T.in))}${line("💳 Платежи (котёл, долги)", sg(-T.out))}${line("🍽 Жизнь", sg(-T.live))}${T.save ? line("🛡 В подушку", sg(-T.save)) : ""}
+    ${line("🏦 Накопится с начала года (по плану)", fmt(Math.round(SH.reduce((s, n, k) => s + (YB.ymOf(k) <= ym ? (YB.totals(YB.ymOf(k)) || {}).save || 0 : 0), 0))))}
     ${line("＝ Остаётся", sg(T.free), T.free < 0 ? "r" : "g", T.free < 0 ? "месяц в минус — деньги берутся с остатка прошлых месяцев" : "")}</div>`;
   d.filter(b => b.type !== "save").forEach(b => {
     h += `<div class="card"><h2>${esc(b.title)}</h2>${b.items.map(it => line(esc(it.title), fmt(Math.round(+it.plan || 0)), "", it.fx ? "платится отдельно, в дневной лимит не входит" : "", it.done)).join("")}</div>`;

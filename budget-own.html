@@ -120,6 +120,14 @@ function totals(M) {
   return t;
 }
 
+// Накопления нарастающим итогом: с января года выбранного месяца по него включительно
+function savedTotal(upTo) {
+  let p = 0, f = 0;
+  Object.keys(DATA).filter(k => k.slice(0, 4) === upTo.slice(0, 4) && k <= upTo && DATA[k] && DATA[k].blocks)
+    .forEach(k => DATA[k].blocks.filter(b => b.type === "save").forEach(b => { const s = blockSum(b); p += s.p; f += s.f; }));
+  return { p: r2(p), f: r2(f) };
+}
+
 /* ---------- отрисовка ---------- */
 function render() {
   $("ttl").textContent = ymTitle(ym);
@@ -145,6 +153,7 @@ function render() {
     <div class="row"><span>💳 Платежи</span><b>${fmt(Math.round(T.outF))} из ${fmt(Math.round(T.out))}</b></div>
     <div class="row"><span>🍽 Жизнь</span><b>${fmt(Math.round(T.liveF))} из ${fmt(Math.round(T.live))}</b></div>
     <div class="row"><span>🛡 Накопления</span><b>${fmt(Math.round(T.saveF))} из ${fmt(Math.round(T.save))}</b></div>
+    <div class="row"><div>Накоплено с начала года<div class="mut">по плану ${fmt(Math.round(savedTotal(ym).p))}</div></div><b>${fmt(Math.round(savedTotal(ym).f))}</b></div>
     ${T.live > 0 && daysLeft > 0 ? `<div class="row"><div>Можно тратить в день<div class="mut">осталось ${fmt(Math.round(Math.max(0, liveLeft)))} на ${daysLeft} дн.</div></div><b class="${liveLeft < 0 ? "r" : "g"}" style="font-size:22px">${liveLeft < 0 ? "0" : fmt(Math.floor(liveLeft / daysLeft))}</b></div>` : ""}
   </div>`;
   M.blocks.forEach((b, bi) => {
