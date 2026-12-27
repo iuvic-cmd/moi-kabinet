@@ -241,7 +241,7 @@
     function clean(v, k) {
         if (typeof v === "string") {
             if (NUM_KEYS.test(k)) return numeric(v);
-            if (ID_KEYS.test(k)) return v.replace(/[^\p{L}\p{N}_.:-]/gu, "");
+            if (ID_KEYS.test(k)) return v.replace(/[<>"'`\\]/g, "");   // пробелы и скобки законны: номер содержит название
             if (DATE_KEYS.test(k)) return v.replace(/[^0-9TZ .:+\/-]/g, "");
             return v;
         }
@@ -252,6 +252,11 @@
     function parseBackup(text) {
         const r = parseRaw(text);
         Object.keys(r.data).forEach(k => { r.data[k] = clean(r.data[k], ""); });
+        // Номера этих списков подставляются в onclick без кавычек, поэтому только цифры
+        ["ops", "dolgi", "kredity", "kartki", "lombard", "rassrochki", "regulyarnye", "aktivy", "arhiv"].forEach(n => {
+            const a = r.data[PREFIX + n];
+            if (Array.isArray(a)) a.forEach(o => { if (o && typeof o.id === "string") o.id = o.id.replace(/\D/g, ""); });
+        });
         const w = r.data[PREFIX + "wallets"];
         if (w && typeof w === "object") Object.keys(w).forEach(n => { w[n] = numeric(w[n]); });
         return r;
