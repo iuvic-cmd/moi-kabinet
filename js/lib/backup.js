@@ -76,7 +76,7 @@
                  "cab_util_bills", "cab_util_meters", "cab_util_readings", "cab_util_types", "cab_util_day"],
           ops: o => o.tip === "Инвестиция" },
         { id: "plan", icon: "📋", name: "План и бюджет", hint: "планы по месяцам, лимиты бюджета, настройки плана",
-          keys: ["budgets_m", "budget_own", "plans", "plan", "plan_archive", "plan_cfg", "plan_auto_off"],
+          keys: ["budgets_m", "budget_own", "budget_dict", "plans", "plan", "plan_archive", "plan_cfg", "plan_auto_off"],
           ops: null }
     ];
     const themeById = id => THEMES.find(t => t.id === id) || null;
