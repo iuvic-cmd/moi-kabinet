@@ -32,4 +32,14 @@ test("нет места для копии повреждённого — зап�
     assert.throws(() => S.set("ops", []), /повреждены/);
     assert.strictEqual(e.localStorage.getItem("cabinet.v1.ops"), "{oops");
 });
+test("импорт: разметка и код в номерах, датах и суммах вычищаются, обычные значения не меняются", () => {
+    const e = load();
+    const src = { "cabinet.v1.ops": [{ id: 7, zametka: "a < b", data: "2026-12-01 10:00" }, { id: "x');alert(1)//" }],
+        "cabinet.v1.wallets": { "Карта": "<img>", "Наличные": 5 }, "cabinet.v1.mileage_log": [{ id: "\"><img src=x>", date: "<b>" }] };
+    const d = e.win.Backup.parse(JSON.stringify(src)).data;
+    assert.deepStrictEqual(d["cabinet.v1.ops"][0], src["cabinet.v1.ops"][0]);
+    assert.ok(!/[()'"<>]/.test(d["cabinet.v1.ops"][1].id + d["cabinet.v1.mileage_log"][0].id + d["cabinet.v1.mileage_log"][0].date));
+    assert.deepStrictEqual(d["cabinet.v1.wallets"], { "Карта": 0, "Наличные": 5 });
+});
+
 console.log("\n" + passed + " passed");

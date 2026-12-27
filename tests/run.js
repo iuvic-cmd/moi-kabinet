@@ -274,14 +274,14 @@ test("v8: категории под «Траты на жизнь» добавл�
 console.log("Бюджет и задачи Плана");
 function budgetEnv(extraCfg) {
     const e = load("2026-12-03"), AS = e.win.AppStorage, St = e.win.State;
-    AS.set("kredity", [{ id: 1, nazvanie: "Viktoria", plat: 1500, den: 10, stavka: 12, ostatok: 30000, koshel: "Карта", posl: "" }]);
+    AS.set("kredity", [{ id: 1, nazvanie: "Банк А", plat: 1500, den: 10, stavka: 12, ostatok: 30000, koshel: "Карта", posl: "" }]);
     AS.set("budgets_m", { "2026-12": { limits: { "Топливо": 800 }, notes: {}, cfg: Object.assign({ salary: 20000, extra: 0, save: 0, salMode: "avg", extraMode: "none" }, extraCfg || {}) } });
     const T = (id, title, plan, o) => Object.assign({ id, title, plan, fact: 0, done: false, src: "manual" }, o || {});
     AS.set("plans", { "2026-12": { month: "Декабрь 2026", ym: "2026-12", goal: "", checkpoint: "", sections: [
         { key: "inc", title: "Доходы", income: true, tasks: [T("i1", "Зарплата", 9999)] },
         { key: "debts", title: "Шаг 3. Отдаем долги", tasks: [T("d1", "Иван", 3000, { src: "debt:Иван" }), T("d2", "Петров", 4300, { src: "debt:Петров" }), T("d3", "Готово", 700, { done: true })] },
         { key: "other", title: "Прочее", tasks: [T("o1", "Страховка", 500),
-            T("f1", "🏛 Кредит: Viktoria", 1500, { src: "credit:Viktoria", fin: true }),
+            T("f1", "🏛 Кредит: Банк А", 1500, { src: "credit:Банк А", fin: true }),
             T("f2", "Кредит Х вручную", 900, { src: "credit" }),
             T("c1", "Бензин", 600, { src: "cat:Топлив" })] }] } });
     St.setOps([{ id: 1, data: "2026-12-02 10:00", tip: "Долг", napr: "вернул я", kat: "Иван", summa: 1000, koshel: "Наличные" }]);
