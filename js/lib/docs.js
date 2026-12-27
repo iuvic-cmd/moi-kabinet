@@ -33,6 +33,8 @@
             return id;
         },
         put: rec => tx("readwrite", s => { s.put(rec); }),
+        // Все файлы одной транзакцией: либо записаны все, либо ни один
+        putAll: recs => tx("readwrite", s => { recs.forEach(r => s.put(r)); }),
         async view(id) {
             const d = await this.get(id); if (!d) throw new Error("Файл не найден");
             const url = URL.createObjectURL(new Blob([d.data], { type: d.type })), a = document.createElement("a");
@@ -73,11 +75,14 @@
             const o = JSON.parse(await this.open(sealed, password)), parsed = Backup.parse(o.data).data;
             const keys = Object.keys(parsed);
             if (!keys.length) throw new Error("Копия пустая");
+            // Файлы разбираем до любых изменений: битый файл не должен оставить восстановление на полпути
+            const files = (o.docs || []).map(d => Object.assign(Backup.clean(Object.assign({}, d, { data: "" }), ""),
+                { type: TYPES[d.type] ? d.type : "application/octet-stream", data: unb64(d.data).buffer }));
             if (!Backup.ensureSnapshot()) return 0;
             AppStorage.keys().filter(k => !/^(snap_|backup_)/.test(k)).forEach(k => AppStorage.remove(k));
             keys.forEach(k => AppStorage.set(k.replace(/^cabinet\.v1\./, ""), parsed[k]));
-            await Docs.clear();
-            for (const d of o.docs || []) await Docs.put(Object.assign({}, d, { data: unb64(d.data).buffer }));
+            // Имеющиеся документы не удаляем: снимок для отката файлы не хранит
+            await Docs.putAll(files);
             if (AppStorage.isUnsaved()) throw new Error("Не хватило места в памяти телефона — восстановите прежний снимок в «Настройках»");
             return keys.length;
         }

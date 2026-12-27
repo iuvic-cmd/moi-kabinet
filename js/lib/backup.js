@@ -234,8 +234,31 @@
         if (g("kat_trat") || g("kat_dohodov")) out[PREFIX + "categories"] = { expense: g("kat_trat") || [], income: g("kat_dohodov") || [] };
         return out;
     }
-    // -> { data: {"cabinet.v1.ключ": значение}, failed: [ключи, которые не разобрались], legacy, part: id темы или null }
+    // Чужой файл копии не должен приносить разметку или код в номера и даты: они подставляются в HTML и onclick.
+    const ID_KEYS = /^(id|hid|cid|did|key|payFrom)$|Id$/, DATE_KEYS = /^(date|data|nextDate|lastDate|next|ym)$/;
+    const NUM_KEYS = /^(night|ap|addedNight|addedAp|cost)$/;
+    const numeric = v => typeof v !== "string" || /^[\d\s.,+-]*$/.test(v) ? v : 0;
+    function clean(v, k) {
+        if (typeof v === "string") {
+            if (NUM_KEYS.test(k)) return numeric(v);
+            if (ID_KEYS.test(k)) return v.replace(/[^\p{L}\p{N}_.:-]/gu, "");
+            if (DATE_KEYS.test(k)) return v.replace(/[^0-9TZ .:+\/-]/g, "");
+            return v;
+        }
+        if (Array.isArray(v)) return v.map(x => clean(x, ""));
+        if (!v || typeof v !== "object") return v;
+        return Object.fromEntries(Object.entries(v).map(([n, x]) => [n, clean(x, n)]));
+    }
     function parseBackup(text) {
+        const r = parseRaw(text);
+        Object.keys(r.data).forEach(k => { r.data[k] = clean(r.data[k], ""); });
+        const w = r.data[PREFIX + "wallets"];
+        if (w && typeof w === "object") Object.keys(w).forEach(n => { w[n] = numeric(w[n]); });
+        return r;
+    }
+
+    // -> { data: {"cabinet.v1.ключ": значение}, failed: [ключи, которые не разобрались], legacy, part: id темы или null }
+    function parseRaw(text) {
         const t = String(text).trim();
         const legacy = t.includes("# >>> ДАННЫЕ НАЧАЛО");
         const pm = t.match(/^# ЧАСТЬ:\s*([A-Za-z_]\w*)/m), part = pm ? pm[1] : null;
@@ -320,6 +343,12 @@
         Object.keys(rec.data).forEach(k => AppStorage.set(k, rec.data[k]));
         try { const m = await idbGet("meta"); await idbPut("meta", Object.assign({}, m, { reset: false })); } catch (e) {}
         return Object.keys(rec.data).length;
+    }
+    // Полный сброс: снимок и автокопия тоже должны исчезнуть
+    async function wipe() {
+        try { localStorage.removeItem(PREFIX + "snap_last"); } catch (e) {}
+        for (const k of await idbKeys()) await idbDel(k);
+        await markReset();
     }
     async function markReset() { try { const m = await idbGet("meta"); await idbPut("meta", Object.assign({}, m, { reset: true })); } catch (e) {} }
 
@@ -434,6 +463,7 @@
         },
 
         parse: parseBackup,
+        clean, wipe,
         autoSave, mirrorList, restoreMirror, markReset, offerRestore,
         realCount() { return realCount(collect()); },
 
