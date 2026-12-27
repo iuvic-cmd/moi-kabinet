@@ -51,5 +51,23 @@
         a.href = URL.createObjectURL(blob); a.download = "spravochnik.json"; a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     }
-    g.Dict = { list, merge, collect, find: title => findIn(list(), title), findIn, options, load, download };
+    // Различие в одну букву: замена, пропуск, лишняя или две соседние переставлены
+    function oneOff(a, b) {
+        if (a === b || Math.min(a.length, b.length) < 4 || a.replace(/\d/g, "") === b.replace(/\d/g, "")) return false;
+        let i = 0; while (i < a.length && a[i] === b[i]) i++;
+        const x = a.slice(i), y = b.slice(i);
+        return x.slice(1) === y.slice(1) || x.slice(1) === y || x === y.slice(1) || (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2));
+    }
+    // Похожее название из known; "" — если точно такое уже есть или похожих нет
+    function similar(name, known) {
+        if (known.includes(name)) return "";
+        const n = nk(name);
+        return known.find(k => nk(k) === n) || known.find(k => oneOff(nk(k), n)) || "";
+    }
+    // Переспрашивает и возвращает название, которое следует сохранить
+    function fix(name, known) {
+        const s = similar(name, known || list().concat(collect()).flatMap(e => [e.title].concat(e.also || [])));
+        return s && confirm("Уже есть «" + s + "», а вы ввели «" + name + "».\n\nOK — взять «" + s + "»\nОтмена — оставить как ввели") ? s : name;
+    }
+    g.Dict = { similar, fix, list, merge, collect, find: title => findIn(list(), title), findIn, options, load, download };
 })(typeof window !== "undefined" ? window : globalThis);
