@@ -230,6 +230,74 @@
             unlinked: living.filter(t => !t.links.length).map(t => t.title) };
     }
 
+    // ---- Перенос месяца из «Конструктора бюджета» в план ----
+    // Общий фонд и платежи из него не трогаются; личные блоки собираются заново из конструктора.
+    // Совпавшие по названию задачи сохраняют id, галочку, привязки и заметку; оплаченные не удаляются.
+    // M — месяц конструктора, base — план этого месяца, inst: { card:[], credit:[], debt:[] } — названия из «Финансов».
+    function fromBudget(M, base, newId, inst) {
+        const P = JSON.parse(JSON.stringify(base));
+        const shared = s => (isFundSec(s) && P.sections.some(r => r.payFrom === s.key)) || !!secPayFrom(P, s);
+        const mine = P.sections.filter(s => !shared(s)), kept = P.sections.filter(shared);
+        const pool = mine.flatMap(s => s.tasks), used = new Set(), keys = new Set();
+        const myShare = kept.filter(isFundSec).flatMap(s => s.tasks).find(t => taskKind(t) === "in" && t.who !== "other");
+        const dict = (inst && inst.dict) || [];
+        // одна статья справочника = одно название, как бы она ни называлась в плане и конструкторе
+        const entry = title => dict.find(e => [e.title].concat(e.also || []).some(n => nk(n) === nk(title)));
+        const canon = title => { const e = entry(title); return nk(e ? e.title : title); };
+        const autoLink = title => {
+            const x = nk(title), e = entry(title);
+            if (e && e.link) return e.link;
+            if (/досроч/.test(x) && /,/.test(title)) return [];
+            if (/ломбард/.test(x) && /процент/.test(x)) return [{ k: "lombard", n: "" }];
+            if (/кредитка/.test(x)) return ((inst && inst.card) || []).slice(0, 1).map(n => ({ k: "card", n }));
+            const credit = ((inst && inst.credit) || []).find(n => x.includes(nk(n).replace("кредит", "")));
+            if (credit) return [{ k: "credit", n: credit }];
+            return ((inst && inst.debt) || []).filter(n => x.includes(nk(n))).slice(0, 1).map(n => ({ k: "debt", n }));
+        };
+        const out = [], byType = {};
+        let count = 0;
+        const section = (type, title) => {
+            if (byType[type + nk(title)]) return byType[type + nk(title)];
+            const fits = s => !keys.has(s.key) && (type === "in" ? isIncSec(s) : type === "save" ? isFundSec(s)
+                : isExpSec(s) && isLivingSec(s) === (type === "live"));
+            const old = mine.find(s => fits(s) && nk(s.title) === nk(title)) || mine.find(fits);
+            const s = { key: old ? old.key : "own_" + type + "_" + out.length, title, income: type === "in", fund: type === "save", rec: old ? !!old.rec : true, tasks: [] };
+            if (type === "live") s.living = true;
+            keys.add(s.key); out.push(s);
+            return byType[type + nk(title)] = s;
+        };
+        const add = (type, blockTitle, it) => {
+            const p = num(it.plan);
+            if (p <= 0) return;
+            if (type === "out" && myShare && /взнос.*кот[её]л/i.test(it.title)) { myShare.plan = p; count++; return; }
+            const old = pool.find(t => !used.has(t) && canon(t.title) === canon(it.title));
+            if (old) used.add(old);
+            const t = Object.assign({ id: newId(), note: "", src: "manual" }, old, { title: it.title, plan: p, done: !!((old && old.done) || it.done) });
+            delete t.pct; delete t.pctBase; delete t.bm;
+            if (type === "save") t.kind = "in"; else delete t.kind;
+            if (!(t.link && t.link.length)) {
+                const e = entry(it.title), cat = it.cat || (e && e.cat);
+                const l = type === "in" ? (e && e.link) || [] : cat ? [{ c: cat, s: "" }] : autoLink(it.title);
+                if (l.length) t.link = l;
+            }
+            section(type, blockTitle).tasks.push(t); count++;
+        };
+        M.blocks.forEach(b => (b.items || []).forEach(it => {
+            if (b.type === "live" && it.fx) add("out", "Платежи", it); else add(b.type, b.title, it);
+        }));
+        if (num(M.take) > 0) add("in", "Доходы", { title: "Из накоплений", plan: M.take });
+        const removed = [];
+        mine.forEach(s => {
+            const rest = s.tasks.filter(t => !used.has(t)), paid = rest.filter(isDone);
+            rest.filter(t => !isDone(t)).forEach(t => removed.push(t.title));
+            if (!paid.length) return;
+            const to = out.find(x => x.key === s.key);
+            if (to) to.tasks.push(...paid); else out.push(Object.assign({}, s, { tasks: paid }));
+        });
+        P.sections = kept.concat(out);
+        return { plan: P, count, removed };
+    }
+
     // Кратко по плану (для списка месяцев): n задач, d сделано, p/f — расходы (план/оплачено)
     function stats(pl) {
         let n = 0, d = 0, p = 0, f = 0;
@@ -270,5 +338,5 @@
     }
 
     global.Plan = { MONTHS, num, addMonth, monthLabel, blankPlan, isIncSec, isFundSec, isExpSec, isDone, taskKind, secPayFrom,
-        pctBase, applyPct, fundList, fundNet, fundCarry, fundShortfall, isLivingSec, isStrict, linksOf, INST_KINDS, budgetView, totals, stats, buildMonth };
+        pctBase, applyPct, fundList, fundNet, fundCarry, fundShortfall, isLivingSec, isStrict, linksOf, INST_KINDS, budgetView, totals, stats, buildMonth, fromBudget };
 })(typeof window !== "undefined" ? window : globalThis);
