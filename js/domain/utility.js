@@ -117,6 +117,7 @@
         // ---- Перенос из приложения «Коммуналка» ----
         // Добавляет только отсутствующие записи; расходы в «Финансах» не создаются.
         importData(src) {
+            if (global.Backup) src = Backup.clean(src, "");
             if (Array.isArray(src)) src = { payments: src };
             if (!src || !["payments", "meters", "readings"].some(k => Array.isArray(src[k]))) throw new Error("Это не копия «Коммуналки»");
             const arr = k => Array.isArray(src[k]) ? src[k].filter(x => x && typeof x === "object") : [];
