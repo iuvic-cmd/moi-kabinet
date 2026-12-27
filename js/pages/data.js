@@ -132,7 +132,7 @@
                 }), "pri") +
                 P.button("⬆️ Восстановить из копии", () => P.form("Восстановление", [{ k: "file", label: "Файл .mycab", type: "file", accept: ".mycab,application/octet-stream" }, { k: "p", label: "Пароль копии", type: "password" }], async v => {
                     if (!v.file) throw new Error("Выберите файл");
-                    if (!confirm("Текущие данные и документы будут заменены данными из копии. Продолжить?")) return false;
+                    if (!confirm("Текущие данные будут заменены данными из копии. Документы из копии добавятся, имеющиеся останутся. Продолжить?")) return false;
                     if (!await Vault.restore(await v.file.text(), v.p)) return false;
                     location.hash = "home"; location.reload(); return false;
                 }))) +
