@@ -7,11 +7,24 @@
   const load = () => { const d = AppStorage.get("budget_own", {}); return d && typeof d === "object" && !Array.isArray(d) ? d : {}; };
   const isYb = ym => { const d = load()[ym]; return !!(d && d.blocks && d.blocks.some(b => b.type === "live")); };
   const sum = (b, f) => b.items.reduce((s, it) => s + (f && !f(it) ? 0 : (+it.plan || 0)), 0);
+  // Подушка по плану с января: копим строки «save», в дефицитные месяцы берём d.take (не больше, чем накоплено)
+  function cushion(all, ym) {
+    const r = { saved: 0, used: 0, taken: 0, bal: 0 };
+    Object.keys(all).filter(k => k.slice(0, 4) === ym.slice(0, 4) && k <= ym && all[k] && all[k].blocks).sort().forEach(k => {
+      const s = all[k].blocks.filter(b => b.type === "save").reduce((a, b) => a + sum(b), 0);
+      r.saved += s; r.bal += s;
+      const u = Math.min(Math.max(0, +all[k].take || 0), r.bal);
+      r.bal = Math.round((r.bal - u) * 100) / 100; r.taken += u;
+      if (k === ym) r.used = u;
+    });
+    return r;
+  }
   function totals(ym) {
     const d = load()[ym]; if (!d) return null;
     const t = { in: 0, out: 0, live: 0, save: 0, liveCap: 0 };
     d.blocks.forEach(b => { t[b.type] += sum(b); if (b.type === "live") t.liveCap += sum(b, it => !it.fx); });
-    t.free = t.in - t.out - t.live - t.save;
+    t.take = cushion(load(), ym).used;
+    t.free = t.in - t.out - t.live - t.save + t.take;
     return t;
   }
   // траты месяца «на жизнь» (без фиксированных платежей) и за конкретный день
@@ -52,5 +65,5 @@
     else { lvl = "good"; msg = PRAISE[k]; }
     return { allow, spentToday: S.today, rest: Math.max(0, allow - S.today), cap: T.liveCap, spent: S.tot, monthLeft, left, lvl, msg };
   }
-  g.YB = { YEAR, isYb, totals, today, spentOps, ymOf };
+  g.YB = { YEAR, isYb, totals, cushion, today, spentOps, ymOf };
 })(window);
