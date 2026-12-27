@@ -22,6 +22,7 @@ h2{font-size:15px;margin:4px 0 10px;color:var(--text-dim);font-weight:600}
 .seg{display:flex;gap:6px;margin:4px 0 10px}.seg button{flex:1;padding:9px 6px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--text);font-weight:600;font-size:14px}.seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .card>.row:first-of-type,.card>h2+.row{border-top:0}
 .row b{white-space:nowrap}
+.row.done>div,.row.done>b{text-decoration:line-through;opacity:.55}
 .bar{height:8px;background:var(--border);border-radius:4px;overflow:hidden;margin:6px 0 2px;position:relative}
 .bar i{display:block;height:100%;background:var(--green)}
 .bar i.y{background:var(--orange)}.bar i.rd{background:var(--red)}
@@ -82,7 +83,7 @@ const sg = v => (v < 0 ? "−" : "") + fmt(Math.abs(Math.round(v)));
 const ymTitle = m => MONTHS[+m.slice(5, 7) - 1] + " " + m.slice(0, 4);
 const now = UI.date.month();
 let ym = now.slice(0, 4) === String(YB.YEAR) ? now : YB.ymOf(0);
-const line = (t, v, cls, sub) => `<div class="row"><div>${t}${sub ? `<div class="mut">${sub}</div>` : ""}</div><b class="${cls || ""}">${v}</b></div>`;
+const line = (t, v, cls, sub, done) => `<div class="row${done ? " done" : ""}"><div>${t}${sub ? `<div class="mut">${sub}</div>` : ""}</div><b class="${cls || ""}">${v}</b></div>`;
 function render() {
   $("ttl").textContent = ymTitle(ym);
   const own = (AppStorage.get("budget_own", {}) || {})[ym];
@@ -109,7 +110,7 @@ function render() {
     ${line("💵 Доходы", sg(T.in))}${line("💳 Платежи (котёл, долги)", sg(-T.out))}${line("🍽 Жизнь", sg(-T.live))}${T.save ? line("🛡 В подушку", sg(-T.save)) : ""}
     ${line("＝ Остаётся", sg(T.free), T.free < 0 ? "r" : "g", T.free < 0 ? "месяц в минус — деньги берутся с остатка прошлых месяцев" : "")}</div>`;
   d.filter(b => b.type !== "save").forEach(b => {
-    h += `<div class="card"><h2>${esc(b.title)}</h2>${b.items.map(it => line(esc(it.title), fmt(Math.round(+it.plan || 0)), "", it.fx ? "платится отдельно, в дневной лимит не входит" : "")).join("")}</div>`;
+    h += `<div class="card"><h2>${esc(b.title)}</h2>${b.items.map(it => line(esc(it.title), fmt(Math.round(+it.plan || 0)), "", it.fx ? "платится отдельно, в дневной лимит не входит" : "", it.done)).join("")}</div>`;
   });
   const all = AppStorage.get("budget_own", {}) || {}, md = own.model;
   if (md) h += `<div class="card"><h2>Итог месяца по модели</h2>${line("Долги на конец месяца", fmt(md.debt), "", "на 1 января " + fmt(md.debtStart))}${line("Деньги на конец месяца", fmt(md.cash))}</div>`;
@@ -123,6 +124,8 @@ function render() {
 }
 $("prev").onclick = () => { ym = UI.date.shift(ym, -1); render(); };
 $("next").onclick = () => { ym = UI.date.shift(ym, 1); render(); };
+// при возврате из конструктора («Назад») страница берётся из памяти: перерисовываем
+window.addEventListener("pageshow", e => { if (e.persisted) render(); });
 render();
 </script>
 </body>
