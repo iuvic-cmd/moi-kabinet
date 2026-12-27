@@ -191,6 +191,7 @@
   <div class="modal-box">
     <h3 id="taskModalTitle">Новая задача</h3>
     <label>Название</label>
+    <select id="tDict" aria-label="Статья из справочника"></select>
     <input id="tTitle" placeholder="Например: Газ">
     <label>Сумма (лей)</label>
     <input id="tPlan" inputmode="decimal" placeholder="0" oninput="pctClear()">
@@ -314,6 +315,7 @@
 <script src="js/domain/migrate.js"></script>
 <script>Schema.run();</script>
 <script src="js/domain/plan.js"></script>
+<script src="js/domain/dict.js"></script>
 <script>
   Theme.init();
   const $ = id => document.getElementById(id);
@@ -647,6 +649,15 @@
     linkInit();
     $("tLinkBox").open = tLinks.length > 0;
     syncFrom();
+    const ps = P.sections.find(s => s.key === $("tSection").value) || {};
+    $("tDict").innerHTML = Dict.options(ps.income ? "in" : ps.fund ? "save" : Plan.isLivingSec(ps) ? "live" : "out");
+    $("tDict").hidden = !Dict.list().length;
+    $("tDict").onchange = () => {
+      const e = Dict.find($("tDict").value); if (!e) return;
+      $("tTitle").value = e.title;
+      const l = e.link || (e.cat ? [{ c: e.cat, s: "" }] : null);
+      if (l && !tLinks.length) { tLinks = Plan.linksOf({ link: l }); linkRender(); $("tLinkBox").open = true; }
+    };
     $("tDel").style.display = id ? "" : "none";
     $("tErr").textContent = "";
     $("tMore").open = !!(f && f.task.note);

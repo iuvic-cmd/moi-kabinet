@@ -77,6 +77,8 @@ h2{font-size:15px;margin:0;color:var(--text-dim);font-weight:600}
 <script src="js/domain/cabinet.js"></script>
 <script src="js/domain/utility.js"></script>
 <script src="js/domain/yearbudget.js"></script>
+<script src="js/domain/plan.js"></script>
+<script src="js/domain/dict.js"></script>
 <script>
 try { Theme.init(); } catch (e) {}
 
@@ -140,7 +142,7 @@ function render() {
       <div class="mut" style="margin:6px 0 12px">Соберите его сами: блоки (доходы, платежи, жизнь, накопления) и строки с суммами.</div>
       <button class="btn btn-primary" onclick="startTemplate()">🧩 С заготовкой из 4 блоков</button>
       <button class="btn btn-line" onclick="startEmpty()">＋ Пустой</button>
-      ${prev ? `<button class="btn btn-line" onclick="startCopy('${prev}')">📋 Скопировать из: ${esc(ymTitle(prev))}</button>` : ""}</div>`;
+      ${prev ? `<button class="btn btn-line" onclick="startCopy('${prev}')">📋 Скопировать из: ${esc(ymTitle(prev))}</button>` : ""}</div>` + dictCard();
     return;
   }
   const T = totals(M), isCur = ym === curYm(), isFuture = ym > curYm();
@@ -175,7 +177,10 @@ function render() {
     });
     h += `<button class="btn btn-line" style="margin:8px 0 0" onclick="editItem(${bi},-1)">＋ Строка</button></div>`;
   });
-  h += `<button class="btn btn-primary" onclick="editBlock(-1)">＋ Блок</button>`;
+  h += `<button class="btn btn-primary" onclick="toPlan()">📋 Перенести в план месяца</button>`;
+  if (UNDO && UNDO.ym === ym) h += `<div class="card">Перенесено. <a href="plan.html">Открыть план</a> · <a href="#" onclick="undoPlan();return false">Вернуть как было</a></div>`;
+  h += `<button class="btn btn-line" onclick="editBlock(-1)">＋ Блок</button>`;
+  h += dictCard();
   h += `<button class="btn btn-line" style="color:var(--red)" onclick="deleteMonth()">🗑 Удалить бюджет этого месяца</button>`;
   $("app").innerHTML = h;
 }
@@ -202,6 +207,30 @@ function deleteMonth() {
 }
 function takeSaved(v) { if (v > 0) cur().take = v; else delete cur().take; save(); render(); }
 function toggle(bi, ii, on) { cur().blocks[bi].items[ii].done = !!on; save(); render(); }
+
+/* ---------- справочник статей ---------- */
+const dictCard = () => `<div class="card"><h2>Справочник статей: ${Dict.list().length}</h2>
+  <label class="btn btn-line" style="display:block;text-align:center;margin-top:8px">📂 Загрузить из файла<input type="file" accept=".json,application/json" hidden onchange="Dict.load(this.files[0],n=>{alert('В справочнике статей: '+n);render()})"></label>
+  <button class="btn btn-line" style="margin:0" onclick="Dict.download()">💾 Скачать справочник</button></div>`;
+
+/* ---------- перенос в «План месяца» ---------- */
+let UNDO = null;
+function toPlan() {
+  const plans = AppStorage.get("plans", {}) || {}, had = plans[ym];
+  const names = key => (AppStorage.get(key, []) || []).map(x => x.nazvanie).filter(Boolean);
+  const debts = [...new Set((AppStorage.get("dolgi", []) || []).map(d => d.kto).filter(Boolean))];
+  const r = Plan.fromBudget(cur(), had || Plan.buildMonth(plans, ym, false, uid), uid, { card: names("kartki"), credit: names("kredity"), debt: debts, dict: Dict.list() });
+  if (!r.count) { alert("Переносить нечего: в месяце нет строк с суммой."); return; }
+  const gone = had && r.removed.length ? "\n\nИз плана уберутся неоплаченные строки, которых нет в конструкторе:\n• " + r.removed.join("\n• ") : "";
+  if (!confirm("Перенести " + r.count + " строк в план на " + ymTitle(ym) + "?" + gone)) return;
+  UNDO = { ym, plan: had ? JSON.parse(JSON.stringify(had)) : null };
+  plans[ym] = r.plan; AppStorage.set("plans", plans); render();
+}
+function undoPlan() {
+  const plans = AppStorage.get("plans", {}) || {};
+  if (UNDO.plan) plans[UNDO.ym] = UNDO.plan; else delete plans[UNDO.ym];
+  AppStorage.set("plans", plans); UNDO = null; render();
+}
 
 /* ---------- диалоги ---------- */
 function modal(title, fields, onSave, extra) {
@@ -251,6 +280,16 @@ function editItem(bi, ii) {
     const row = { id: it ? it.id : uid(), title, plan: Math.max(0, num(v.p)), fact: String(v.f).trim() === "" ? "" : num(v.f), done: it ? !!it.done : false, cat: v.c || "" };
     if (it) b.items[ii] = row; else b.items.push(row);
   }, it ? moveBtns("i", bi, ii) : "");
+  if (!Dict.list().length) return;
+  const pick = document.createElement("select");
+  pick.className = "form-control"; pick.setAttribute("aria-label", "Статья из справочника");
+  pick.innerHTML = Dict.options(b.type);
+  pick.onchange = () => {
+    const e = Dict.find(pick.value); if (!e) return;
+    $("f_t").value = e.title;
+    if (e.cat && $("f_c")) { $("f_c").value = e.cat; }
+  };
+  $("f_t").before(pick);
 }
 function move(kind, bi, ii, d) {
   const M = cur(), arr = kind === "b" ? M.blocks : M.blocks[bi].items, i = kind === "b" ? bi : ii, j = i + d;

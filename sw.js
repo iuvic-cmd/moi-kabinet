@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cabinet-v28';
+const CACHE_NAME = 'cabinet-v30';
 const ASSETS = [
   './',
   './index.html',
@@ -53,6 +53,7 @@ const ASSETS = [
   './js/domain/report.js',
   './js/domain/scooter.js',
   './js/domain/plan.js',
+  './js/domain/dict.js',
   './js/domain/debtsim.js',
   './manifest.json',
   './icon-192.png',
