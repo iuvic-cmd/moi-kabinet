@@ -353,14 +353,15 @@
   }
 
   function resetAllData() {
-    if (!confirm("ВНИМАНИЕ! Удалить ВСЕ данные приложения?")) return;
-    if (!Backup.ensureSnapshot()) return;
+    if (!confirm("ВНИМАНИЕ! Удалить ВСЕ данные, документы, снимок и автокопию? Вернуть их можно будет только из файла копии.")) return;
     AppStorage.discardPending();
     Object.keys(localStorage).forEach(key => {
-      if (key.startsWith(PREFIX) && !key.startsWith(PREFIX + "snap_")) localStorage.removeItem(key);
+      if (key.startsWith(PREFIX)) localStorage.removeItem(key);
     });
     // Сбросили намеренно: автокопия не должна «воскрешать» данные при следующем запуске
-    Promise.all([Backup.markReset(), window.Docs ? Docs.clear().catch(() => {}) : 0]).then(() => { alert("Данные удалены. Перезагрузка."); location.reload(); });
+    Promise.all([Backup.wipe(), window.Docs ? Docs.clear() : 0])
+      .then(() => alert("Данные удалены. Перезагрузка."), () => alert("Не всё удалось удалить. Очистите данные сайта в настройках браузера."))
+      .then(() => location.reload());
   }
 
   // --- Снимок для отката ---

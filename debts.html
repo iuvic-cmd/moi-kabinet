@@ -127,7 +127,7 @@ svg.chart{width:100%;height:auto;display:block}
     const info = AppStorage.get("lombard_info", {}) || {}, lr = +info.stavka || 0;
     (AppStorage.get("lombard", []) || []).forEach(b => {
       if (!(+b.ostatok > 0.005)) return;
-      // Запись вида «15000+27000+35000» (ничего ещё не выкуплено) — это три отдельных займа: проценты считаются от каждого
+      // Запись вида «1000+2000+3000» (ничего ещё не выкуплено) — это три отдельных займа: проценты считаются от каждого
       // займа целиком, пока он не выкуплен полностью, а частичный платёж их не уменьшает.
       const parts = /^[\d\s+]+$/.test(String(b.nazvanie || "")) ? String(b.nazvanie).split("+").map(x => +x.replace(/\s/g, "")).filter(x => x > 0) : [];
       const split = parts.length > 1 && Math.abs(parts.reduce((a, x) => a + x, 0) - (+b.summa || 0)) < 1 && Math.abs((+b.ostatok) - (+b.summa || 0)) < 0.01;
