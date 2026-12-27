@@ -76,6 +76,7 @@ h2{font-size:15px;margin:0;color:var(--text-dim);font-weight:600}
 <script src="js/domain/finance-api.js"></script>
 <script src="js/domain/cabinet.js"></script>
 <script src="js/domain/utility.js"></script>
+<script src="js/domain/yearbudget.js"></script>
 <script>
 try { Theme.init(); } catch (e) {}
 
@@ -145,15 +146,19 @@ function render() {
   const T = totals(M), isCur = ym === curYm(), isFuture = ym > curYm();
   const dim = UI.date.daysIn(ym), daysLeft = isCur ? dim - (+UI.date.local().slice(8, 10)) + 1 : isFuture ? dim : 0;
   const liveLeft = r2(T.live - T.liveF);
+  const C = YB.cushion(DATA, ym), left = r2(T.left + C.used), can = r2(Math.min(Math.max(0, -left), C.bal));
   let h = `<div class="card">
     <div class="mut">Остаётся по плану</div>
-    <div class="big ${T.left < 0 ? "r" : "g"}">${sg(T.left)} <span style="font-size:16px;font-weight:600">лей</span></div>
-    <div class="mut">${T.left < 0 ? "не хватает — пересмотрите суммы" : "доходы − платежи − жизнь − накопления"}</div>
+    <div class="big ${left < 0 ? "r" : "g"}">${sg(left)} <span style="font-size:16px;font-weight:600">лей</span></div>
+    <div class="mut">${left < 0 ? "не хватает — пересмотрите суммы" : C.used ? "с учётом денег из накоплений" : "доходы − платежи − жизнь − накопления"}</div>
+    ${can > 0 ? `<button class="btn btn-primary" style="margin:10px 0 0" onclick="takeSaved(${r2(C.used + can)})">💰 Взять из накоплений ${fmt(Math.round(can))}</button>` : ""}
+    ${C.used ? `<div class="row" style="margin-top:8px"><div>💰 Из накоплений<div class="mut"><a href="#" onclick="takeSaved(0);return false">вернуть обратно</a></div></div><b class="g">+${fmt(Math.round(C.used))}</b></div>` : ""}
     <div class="row" style="margin-top:8px"><span>💵 Доходы</span><b>${fmt(Math.round(T.inF))} из ${fmt(Math.round(T.in))}</b></div>
     <div class="row"><span>💳 Платежи</span><b>${fmt(Math.round(T.outF))} из ${fmt(Math.round(T.out))}</b></div>
     <div class="row"><span>🍽 Жизнь</span><b>${fmt(Math.round(T.liveF))} из ${fmt(Math.round(T.live))}</b></div>
     <div class="row"><span>🛡 Накопления</span><b>${fmt(Math.round(T.saveF))} из ${fmt(Math.round(T.save))}</b></div>
     <div class="row"><div>Накоплено с начала года<div class="mut">по плану ${fmt(Math.round(savedTotal(ym).p))}</div></div><b>${fmt(Math.round(savedTotal(ym).f))}</b></div>
+    <div class="row"><div>В накоплениях по плану<div class="mut">после взятого из них</div></div><b>${fmt(Math.round(C.bal))}</b></div>
     ${T.live > 0 && daysLeft > 0 ? `<div class="row"><div>Можно тратить в день<div class="mut">осталось ${fmt(Math.round(Math.max(0, liveLeft)))} на ${daysLeft} дн.</div></div><b class="${liveLeft < 0 ? "r" : "g"}" style="font-size:22px">${liveLeft < 0 ? "0" : fmt(Math.floor(liveLeft / daysLeft))}</b></div>` : ""}
   </div>`;
   M.blocks.forEach((b, bi) => {
@@ -188,12 +193,14 @@ function startEmpty() { DATA[ym] = { blocks: [] }; save(); render(); }
 function startCopy(from) {
   const src = JSON.parse(JSON.stringify(DATA[from]));
   src.blocks.forEach(b => { b.id = uid(); b.items.forEach(it => { it.id = uid(); it.done = false; it.fact = ""; }); });
+  delete src.take;
   DATA[ym] = src; save(); render();
 }
 function deleteMonth() {
   if (!confirm("Удалить бюджет на " + ymTitle(ym) + "? Траты в «Финансах» останутся.")) return;
   delete DATA[ym]; save(); render();
 }
+function takeSaved(v) { if (v > 0) cur().take = v; else delete cur().take; save(); render(); }
 function toggle(bi, ii, on) { cur().blocks[bi].items[ii].done = !!on; save(); render(); }
 
 /* ---------- диалоги ---------- */
