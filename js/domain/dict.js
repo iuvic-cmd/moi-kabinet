@@ -40,12 +40,13 @@
     function load(file, done) {
         file.text().then(text => {
             const d = JSON.parse(text);
-            if (!d || d.type !== "cabinet-dict" || !Array.isArray(d.items)) throw new Error("Это не файл справочника");
-            AppStorage.set(KEY, merge(list(), d.items)); done(list().length);
+            const items = d && (d["cabinet.v1." + KEY] || d.items);
+            if (!Array.isArray(items)) throw new Error("Это не файл справочника");
+            AppStorage.set(KEY, merge(list(), items)); done(list().length);
         }).catch(e => alert("Не удалось загрузить: " + e.message));
     }
     function download() {
-        const blob = new Blob([JSON.stringify({ type: "cabinet-dict", items: merge(list(), collect()) }, null, 1)], { type: "application/json" });
+        const blob = new Blob([JSON.stringify({ _part: "plan", ["cabinet.v1." + KEY]: merge(list(), collect()) }, null, 1)], { type: "application/json" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob); a.download = "spravochnik.json"; a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
