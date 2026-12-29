@@ -237,7 +237,7 @@ function home(){
   Calc.ops().forEach(o=>{if(o.kind==="income"&&o.date.startsWith(ym))inc+=Math.abs(o.amount)});sp=Calc.month(ym).expenses;
   const last=byDate().slice(0,5).map(row).join("")||'<div class="mut">Пока нет операций</div>';
   return head()+
-  `<div class="card"><h2>Всего в кошельках <a onclick="go('wal')">Кошельки →</a></h2><div class="big">${fmt(tot)} лей</div>${S.kartki.length?(()=>{const cd=r2(S.kartki.reduce((a,c)=>a+(+c.dolg||0),0));return `<div class="mut">Долг по кредиткам <b class="r">−${fmt(cd)}</b> · с учётом долга <b class="${tot-cd<0?"r":""}">${tot-cd<0?"−":""}${fmt(Math.abs(tot-cd))}</b></div>`})():""}<div class="row" style="margin-top:8px;cursor:default"><span>Доходы за месяц</span><b class="g">+${fmt(inc)}</b></div><div class="row" style="cursor:default;padding-bottom:0"><span>Траты за месяц</span><b class="r">−${fmt(sp)}</b></div></div>
+  `<div class="card"><h2>Всего в кошельках <a onclick="go('wal')">Кошельки →</a></h2><div class="big">${fmt(tot)} лей</div>${S.kartki.length?(()=>{const cd=r2(S.kartki.reduce((a,c)=>a+(+c.dolg||0),0));return `<div class="mut">${cd<0?"Свои деньги на кредитках":"Долг по кредиткам"} <b class="${cd<0?"g":"r"}">${cd<0?"+":"−"}${fmt(Math.abs(cd))}</b> · с учётом кредиток <b class="${tot-cd<0?"r":""}">${tot-cd<0?"−":""}${fmt(Math.abs(tot-cd))}</b></div>`})():""}<div class="row" style="margin-top:8px;cursor:default"><span>Доходы за месяц</span><b class="g">+${fmt(inc)}</b></div><div class="row" style="cursor:default;padding-bottom:0"><span>Траты за месяц</span><b class="r">−${fmt(sp)}</b></div></div>
   <div class="card"><h2>Кошельки <a onclick="go('wal')">Изменить →</a></h2>${ws.map(w=>`<div class="row" onclick="go('wal')"><span>${esc(w)} <span class="mut">${esc(cur(w))}</span></span><b>${fmt(S.kohelki[w])} ${esc(sym(w))}</b></div>`).join("")}<button class="bt" style="margin-top:8px" onclick="openWH(-1)">📜 История кошелька</button></div>
   <div class="card"><h2>Последние операции <a onclick="go('hist')">Все →</a></h2>${last}<button class="bt pri" style="margin-top:10px" onclick="go('hist')">🕘 Вся история</button></div>
   <details class="card"><summary style="cursor:pointer;font-weight:700;min-height:28px">🗂 Все разделы финансов</summary>${[["💳","Кредиты и долги","app.html#credits"],["🧾","Обязательства","app.html#oblig"],["🏠","Коммуналка","app.html#utility"],["💰","Бюджет","budget-year.html"],["📈","Инвестиции","app.html#invest"],["📊","Аналитика","app.html#analytics"],["👛","Счета и наличные","app.html#accounts"],["🕘","История с фильтрами","app.html#history"]].map(([i,t,h])=>`<div class="row" onclick="location.href='${h}'"><span>${i} ${t}</span><b>›</b></div>`).join("")}</details>`}
@@ -257,7 +257,7 @@ function wal(){
   <div class="card"><h2>Новый кошелёк</h2><input id="nw" placeholder="Название"><select id="nc"><option>MDL</option><option>USD</option><option>EUR</option><option>RON</option><option>UAH</option><option>RUB</option><option>GBP</option><option>CHF</option></select><input id="nr" inputmode="decimal" placeholder="Курс к лею (для валюты)"><button class="bt pri" onclick="addW()">Добавить</button></div>`}
 function setRate(c,v){try{FinanceAPI.rateSet(c,v);load();render();toast("Курс сохранён")}catch(e){err(e)}}
 function addW(){try{FinanceAPI.walletAdd({name:$("nw").value,currency:$("nc").value,rate:num($("nr").value)});load();render();toast("Кошелёк добавлен")}catch(e){err(e)}}
-function walMenu(i){const w=W()[i];mm(`${esc(w)}: ${fmt(S.kohelki[w])} ${esc(sym(w))}`,[["📜 История кошелька",()=>{closeSheet();openWH(i)}],["⚖️ Корректировка баланса",()=>corr(i)],["✏️ Переименовать",()=>ren(i)],["🗑 Удалить",()=>delW(i)]])}
+function walMenu(i){const w=W()[i];mm(`${esc(w)}: ${fmt(S.kohelki[w])} ${esc(sym(w))}`,[["📜 История кошелька",()=>{closeSheet();openWH(i)}],...(WM().includes(w)?S.kartki.map(c=>["💳 Перевести на "+esc(c.nazvanie),()=>mini("Перевод на "+esc(c.nazvanie),[["s","Сумма",null,"",1]],v=>{FinanceAPI.payCard({wallet:w,cardId:c.id,amount:v.s});load()})]):[]),["⚖️ Корректировка баланса",()=>corr(i)],["✏️ Переименовать",()=>ren(i)],["🗑 Удалить",()=>delW(i)]])}
 function corr(i){const w=W()[i];mini("Корректировка: "+esc(w),[["r","Реальный остаток ("+sym(w)+")",null,S.kohelki[w],1],["n","Заметка"]],v=>{FinanceAPI.adjust({wallet:w,actual:v.r,note:v.n});load()},"Сейчас в учёте: "+fmt(S.kohelki[w]))}
 function ren(i){const w=W()[i];mini("Переименовать",[["n","Название",null,w]],v=>{FinanceAPI.walletRename(w,v.n);load()})}
 function delW(i){const w=W()[i];ask("Удалить кошелёк «"+w+"»?",()=>{try{FinanceAPI.walletRemove(w);load();render()}catch(e){err(e)}})}
@@ -299,7 +299,7 @@ function sect(){
     if(b.exists){const sp=b.cats.reduce((a,c)=>a+c.spent,0),lm=b.cats.reduce((a,c)=>a+c.limit,0);
       bud={v:L(Math.max(0,Math.round(b.perDay))),c:"можно в день",p:lm>0?sp/lm:null}}
     else bud={v:"не создан",c:"нажми, чтобы создать",p:null}}catch(e){}
-  const tl=S.kartki.reduce((a,c)=>a+(+c.limit||0),0),td=S.kartki.reduce((a,c)=>a+(+c.dolg||0),0);
+  const tl=S.kartki.reduce((a,c)=>a+(+c.limit||0),0),td=S.kartki.reduce((a,c)=>a+Math.max(0,+c.dolg||0),0);
   const gs=Object.keys(S.celi).map(n=>S.celi[n]),ga=gs.reduce((a,g)=>a+gAmt(g),0),gt=gs.reduce((a,g)=>a+(+g.cel||0),0);
   let net=0;try{net=Calc.month(ym).net}catch(e){}
   const dO=S.dolgi.filter(d=>d.ostatok>0),owe=dO.filter(d=>d.napr==="Я должен").reduce((a,d)=>a+d.ostatok*kurs(dv(d)),0),lent=dO.filter(d=>d.napr!=="Я должен").reduce((a,d)=>a+d.ostatok*kurs(dv(d)),0),dn=r2(lent-owe);
@@ -453,11 +453,11 @@ function chA(i){const a=S.aktivy[i];
 const cdue=c=>{const d=new Date(),dm=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();return c.dolg>0&&c.den>0&&c.posl!==nowS().slice(0,7)&&d.getDate()>=Math.max(1,Math.min(c.den,dm)-5)};
 function cards(){
   const tl=S.kartki.reduce((a,c)=>a+c.limit,0),td=S.kartki.reduce((a,c)=>a+c.dolg,0),bal=r2(tl-td);
-  return innerNav()+back("Кредитные карты")+`<div class="card"><div class="mut">Баланс по картам</div><h1 class="${bal<0?"r":""}">${bal<0?"−":""}${fmt(Math.abs(bal))} лей</h1><div class="mut">Долг ${fmt(td)} · лимит ${fmt(tl)}</div></div>`+
-  S.kartki.map(c=>{const p=Math.min(100,Math.round(c.dolg/c.limit*100)),bl=r2(c.limit-c.dolg);
-    return `<div class="card"><div class="row" style="border-top:0;padding-top:0;cursor:default"><b style="white-space:normal">💳 ${esc(c.nazvanie)}</b><span class="mut">${Math.round(c.dolg/c.limit*100)}%</span></div>
+  return innerNav()+back("Кредитные карты")+`<div class="card"><div class="mut">Баланс по картам</div><h1 class="${bal<0?"r":""}">${bal<0?"−":""}${fmt(Math.abs(bal))} лей</h1><div class="mut">Долг ${fmt(Math.max(0,td))} · лимит ${fmt(tl)}</div></div>`+
+  S.kartki.map(c=>{const p=Math.max(0,Math.min(100,Math.round(c.dolg/c.limit*100))),bl=r2(c.limit-c.dolg);
+    return `<div class="card"><div class="row" style="border-top:0;padding-top:0;cursor:default"><b style="white-space:normal">💳 ${esc(c.nazvanie)}</b><span class="mut">${Math.max(0,Math.round(c.dolg/c.limit*100))}%</span></div>
     <div class="bar"><i style="width:${p}%;background:${p>=90?"var(--red)":p>=70?"#e0a43a":"var(--green)"}"></i></div>
-    <div class="two"><div><div class="mut">Баланс</div><b class="${bl<0?"r":"g"}">${bl<0?"−":""}${fmt(Math.abs(bl))}</b></div><div><div class="mut">Долг</div><b class="${c.dolg>0?"r":""}">${fmt(c.dolg)}</b></div><div><div class="mut">Лимит</div><b>${fmt(c.limit)}</b></div></div>
+    <div class="two"><div><div class="mut">Баланс</div><b class="${bl<0?"r":"g"}">${bl<0?"−":""}${fmt(Math.abs(bl))}</b></div><div><div class="mut">Долг</div><b class="${c.dolg>0?"r":""}">${fmt(Math.max(0,c.dolg))}</b></div><div><div class="mut">Лимит</div><b>${fmt(c.limit)}</b></div></div>
     <div class="mut" style="margin-top:8px">${c.dolg>c.limit?"⚠ сверх лимита на "+fmt(r2(c.dolg-c.limit))+" · ":""}${c.stavka?c.stavka+"% годовых":"ставка не указана"}${c.den?" · платёж до "+c.den+"-го":""}${c.min?" · мин. "+fmt(c.min):""}${c.koshel&&c.koshel in S.kohelki?" · 👛 "+esc(c.koshel):""}${c.posl===nowS().slice(0,7)?" · ✅ оплачено":""}${cdue(c)?" · 🔔 пора платить":""}</div>
     <div class="two" style="margin-top:6px"><div><button class="bt pri" onclick="cardBuy(${c.id})">🛍 Покупка</button></div><div><button class="bt" onclick="cardPay(${c.id})">💰 Платёж</button></div></div>
     <button class="bt" style="border-color:var(--accent);color:var(--accent)" onclick="cardInterest(${c.id})">📈 Проценты за месяц (по факту)</button>
@@ -471,7 +471,7 @@ function cardBuy(id){const c=S.kartki.find(x=>x.id===id),NP="— без подк
   mini("Покупка: "+esc(c.nazvanie),[["k","Категория",S.kat_trat],["p","Подкатегория",[NP].concat(subsOf("expense",k0)),NP],["s","Сумма",null,"",1],["n","Заметка"],["pm","В план месяца",pmOpts().map(x=>x[1]),pmOpts()[0][1]]],v=>{FinanceAPI.cardBuy({cardId:id,category:v.k,sub:v.p===NP?"":v.p,amount:v.s,note:v.n,pm:pmVal(v.pm)});load()},"Доступно: "+fmt(Math.max(0,r2(c.limit-c.dolg))));
   $("m_k").onchange=()=>{$("m_p").innerHTML=opt([NP].concat(subsOf("expense",$("m_k").value)),NP)}}
 function cardPay(id){const c=S.kartki.find(x=>x.id===id),ws=WM();if(!ws.length)return toast("Нет кошелька в леях");
-  mini("Платёж по карте: "+esc(c.nazvanie),[["w","Откуда платим",ws,c.koshel],["s","Сумма (долг "+fmt(c.dolg)+")",null,c.min&&c.min<=c.dolg?c.min:c.dolg,1]],v=>{FinanceAPI.payCard({wallet:v.w,cardId:id,amount:v.s});load()})}
+  mini("Платёж по карте: "+esc(c.nazvanie),[["w","Откуда платим",ws,c.koshel],["s","Сумма (долг "+fmt(Math.max(0,c.dolg))+")",null,c.min&&c.min<=c.dolg?c.min:c.dolg>0?c.dolg:"",1]],v=>{FinanceAPI.payCard({wallet:v.w,cardId:id,amount:v.s});load()})}
 // Проценты, уже внесённые по карте за месяц ym (операции «Кредитка / проценты»)
 const cardIntSum=(c,ym)=>r2(ops().filter(z=>z.tip==="Кредитка"&&z.napr==="проценты"&&String(z.cid)===String(c.id)&&String(z.data||"").startsWith(ym)).reduce((a,z)=>a+(+z.summa||0),0));
 const prevYm=ym=>{const [y,m]=ym.split("-").map(Number),d=new Date(y,m-2,1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")};
@@ -494,12 +494,12 @@ function cardCash(id){const c=S.kartki.find(x=>x.id===id);
   mini("Снять наличные: "+esc(c.nazvanie),[["w","Зачислить на",WM(),c.koshel],["s","Сумма",null,"",1]],v=>{FinanceAPI.cardCash({cardId:id,wallet:v.w,amount:v.s});load()})}
 function cardEdit(id){const c=S.kartki.find(x=>x.id===id);
   mini("Изменить карту",[["n","Название",null,c.nazvanie],["l","Лимит",null,c.limit,1],["d","Долг по выписке",null,c.dolg,1],["r","Ставка, %",null,c.stavka||"",1],["y","День (1-31)",null,c.den||"",1],["m","Мин. платёж",null,c.min||"",1],["w","Кошелёк карты",WM(),c.koshel]],v=>{
-    const l=pos(v.l),d=Math.abs(r2(num(v.d||0))),r=num(v.r||0)||0,y=Math.round(num(v.y||0))||0,m=r2(num(v.m||0))||0;
+    const l=pos(v.l),neg=/^\s*[-−]/.test(v.d||""),d=(neg?-1:1)*Math.abs(r2(num(String(v.d||0).replace(/^\s*[-−]/,""))||0)),r=num(v.r||0)||0,y=Math.round(num(v.y||0))||0,m=r2(num(v.m||0))||0;
     if(!v.n)throw"Укажи название";if(v.n!==c.nazvanie&&S.kartki.some(x=>x.nazvanie===v.n))throw"Такая карта уже есть";if(y<0||y>31)throw"День от 1 до 31";
     Object.assign(c,{nazvanie:v.n,limit:l,stavka:r,den:y,min:m,koshel:v.w});save();
     FinanceAPI.cardAdjust({cardId:c.id,debt:d});load()})}
 function cardMenu(id){const c=S.kartki.find(x=>x.id===id);
-  mm(esc(c.nazvanie),[["📈 Проценты / комиссия",()=>cardFee(id)],["💵 Снять наличные",()=>cardCash(id)],["✏️ Изменить параметры",()=>cardEdit(id)],["🗑 Удалить карту",()=>{if(c.dolg>0)return toast("Сначала погаси долг");ask("Удалить карту «"+c.nazvanie+"»?",()=>{S.kartki.splice(S.kartki.indexOf(c),1);save();render()})}]])}
+  mm(esc(c.nazvanie),[["📈 Проценты / комиссия",()=>cardFee(id)],["💵 Снять наличные",()=>cardCash(id)],["✏️ Изменить параметры",()=>cardEdit(id)],["🗑 Удалить карту",()=>{if(c.dolg>0)return toast("Сначала погаси долг");if(c.dolg<0)return toast("На карте есть свои деньги — сначала сними их");ask("Удалить карту «"+c.nazvanie+"»?",()=>{S.kartki.splice(S.kartki.indexOf(c),1);save();render()})}]])}
 
 /* ---- рендер ---- */
 function render(keep){
