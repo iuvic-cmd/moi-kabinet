@@ -82,7 +82,6 @@
 
         // 6. Карты, кредиты, ломбард, долги, цели
         (AppStorage.get("kartki", []) || []).forEach(c => {
-            if (num(c.dolg) < -EPS) add("error", "card-neg", "Карта «" + c.nazvanie + "»: отрицательный долг", fmt(c.dolg));
             if (num(c.limit) > 0 && num(c.dolg) > num(c.limit) + EPS) add("info", "card-over", "Карта «" + c.nazvanie + "»: долг больше лимита", fmt(c.dolg) + " при лимите " + fmt(c.limit));
         });
         (AppStorage.get("kredity", []) || []).forEach(k => { if (num(k.ostatok) < -EPS) add("error", "cred-neg", "Кредит «" + k.nazvanie + "»: отрицательный остаток", fmt(k.ostatok)); });

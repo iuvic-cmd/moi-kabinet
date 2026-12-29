@@ -142,7 +142,6 @@
             const s = this._pos(amount), { cards, c } = this._card(cardId), ws = this._wallets(wallet);
             if (walletCur(wallet) !== "MDL") throw new Error("Платёж по карте — только с кошелька в леях");
             if (ws[wallet] < s) throw new Error(`Недостаточно средств на «${wallet}»`);
-            if (s > c.dolg) throw new Error("Больше текущего долга по карте (" + UI.fmt(c.dolg) + ")");
             const pp = c.posl;
             ws[wallet] = UI.r2(ws[wallet] - s); c.dolg = UI.r2(c.dolg - s);
             if (!c.min || s >= c.min || c.dolg <= 0) { const m = stamp(date).slice(0, 7); if (!c.posl || m > c.posl) c.posl = m; }   // месяц даты платежа, а не сегодняшний
@@ -183,7 +182,7 @@
         },
         // Привести долг по карте к значению debt (после правки параметров карты)
         cardAdjust({ cardId, debt }) {
-            const { cards, c } = this._card(cardId), d = Math.abs(UI.r2(UI.num(debt))), df = UI.r2(d - c.dolg);
+            const { cards, c } = this._card(cardId), d = UI.r2(UI.num(debt)), df = UI.r2(d - c.dolg);
             if (!df) return null;
             c.dolg = d; AppStorage.set("kartki", cards);
             return this._rec("Кредитка", Math.abs(df), c.nazvanie, { kat: c.nazvanie, napr: "корректировка", cid: c.id, d: df });
@@ -202,7 +201,6 @@
                 ws[z.koshel] = UI.r2(ws[z.koshel] - s); c.dolg = UI.r2(c.dolg - s);
             } else if (n === "корректировка") { c.dolg = UI.r2(c.dolg - z.d); }
             else throw new Error("Эту операцию нельзя отменить");
-            c.dolg = Math.max(0, c.dolg);
             ops.splice(ops.indexOf(z), 1);
             State.setOps(ops); State.setWallets(ws); AppStorage.set("kartki", cards);
             return true;
