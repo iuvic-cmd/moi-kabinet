@@ -28,12 +28,19 @@
     }
     function transferForm() {
         const ws = P.wallets();
-        if (ws.length < 2) return Notify.error("Нужно хотя бы два счёта");
+        const cards = Cab.list("kartki"), to = ws.concat(cards.map(c => ["card:" + c.id, "💳 " + c.nazvanie]));
+        if (!ws.length || to.length < 2) return Notify.error("Нужно хотя бы два счёта");
         P.form("Перевод между своими счетами", [
-            { k: "from", label: "Откуда", type: "select", opts: ws }, { k: "to", label: "Куда", type: "select", opts: ws, value: ws[1][0] },
+            { k: "from", label: "Откуда", type: "select", opts: ws }, { k: "to", label: "Куда", type: "select", opts: to, value: (to[1] || to[0])[0] },
             { k: "amount", label: "Сумма списания", type: "number" }, { k: "received", label: "Зачислено (только если валюты разные)", type: "number" },
             { k: "fee", label: "Комиссия (спишется отдельным расходом)", type: "number" }, { k: "date", label: "Дата", type: "date", value: today() }, { k: "note", label: "Комментарий" }
-        ], v => { FinanceAPI.transferFull({ date: D.stamp(v.date), fromWallet: v.from, toWallet: v.to, amount: v.amount, received: v.received, fee: v.fee, note: v.note }); });
+        ], v => {
+            if (String(v.to).startsWith("card:")) {
+                if (UI.num(v.fee) > 0) throw new Error("Комиссию при переводе на кредитку запишите отдельным расходом");
+                FinanceAPI.payCard({ date: D.stamp(v.date), wallet: v.from, cardId: +v.to.slice(5), amount: v.amount, note: v.note });
+                return;
+            }
+            FinanceAPI.transferFull({ date: D.stamp(v.date), fromWallet: v.from, toWallet: v.to, amount: v.amount, received: v.received, fee: v.fee, note: v.note }); });
     }
     function debtForm() {
         P.form("Новый личный долг", [
@@ -355,10 +362,10 @@
     }
     P.add("credits", el => {
         const cards = Cab.list("kartki"), loans = Cab.list("kredity"), debts = Cab.list("dolgi").filter(d => d.ostatok > 0), due = Cab.obj("cab_debt_due"), n = Cab.netWorth();
-        const cardRow = c => P.row(c.nazvanie, [c.bank, `лимит ${fmt(c.limit)} · использовано ${fmt(c.dolg)} · доступно ${fmt(Math.max(0, UI.r2(c.limit - c.dolg)))}`, c.stavka ? c.stavka + "%" : "", c.min ? "мин. " + fmt(c.min) : "", c.vypiska ? "выписка " + c.vypiska + "-го" : "", c.den ? "платёж до " + c.den + "-го" : "", c.grace ? "льгота " + c.grace + " дн." : ""].filter(Boolean).join(" · "), fmt(c.dolg),
+        const cardRow = c => P.row(c.nazvanie, [c.bank, `лимит ${fmt(c.limit)} · использовано ${fmt(Math.max(0, c.dolg))} · доступно ${fmt(Math.max(0, UI.r2(c.limit - c.dolg)))}`, c.stavka ? c.stavka + "%" : "", c.min ? "мин. " + fmt(c.min) : "", c.vypiska ? "выписка " + c.vypiska + "-го" : "", c.den ? "платёж до " + c.den + "-го" : "", c.grace ? "льгота " + c.grace + " дн." : ""].filter(Boolean).join(" · "), fmt(Math.max(0, c.dolg)),
             () => P.menu(c.nazvanie, [
-                ["💸 Погасить", () => payForm("Погашение: " + c.nazvanie, c.min || c.dolg, "MDL", v => FinanceAPI.payCard(Object.assign({ cardId: c.id }, v))), "pri"],
-                ["✏️ Реквизиты", () => cardForm(c)], ["📜 История", () => P.menu("История: " + c.nazvanie, history(o => o.tip === "Кредитка" && o.cid === c.id))]]), c.dolg ? "bad" : "ok");
+                ["💸 Погасить", () => payForm("Пополнение: " + c.nazvanie, c.dolg > 0 ? c.min || c.dolg : "", "MDL", v => FinanceAPI.payCard(Object.assign({ cardId: c.id }, v))), "pri"],
+                ["✏️ Реквизиты", () => cardForm(c)], ["📜 История", () => P.menu("История: " + c.nazvanie, history(o => o.tip === "Кредитка" && o.cid === c.id))]]), c.dolg > 0 ? "bad" : "ok");
         const loanRow = k => P.row(k.nazvanie, `${k.vid || "Кредит"} · платёж ${fmt(k.plat)} · ${k.den}-го · ${k.stavka || 0}%${k.summa ? " · из " + fmt(k.summa) : ""}${k.end ? " · до " + P.date(k.end) : ""}`, fmt(k.ostatok),
             () => P.menu(k.nazvanie, [
                 ["💸 Внести платёж", () => payForm("Платёж: " + k.nazvanie, k.plat, "MDL", v => FinanceAPI.payCredit(Object.assign({ creditId: k.id }, v))), "pri"],
