@@ -130,6 +130,9 @@
 .pairs .fundrow b{font-size:13px;flex:none;white-space:nowrap}
 .fundrow b{white-space:nowrap;flex:none}
 .pairs{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.bulk{display:flex;gap:8px;margin-bottom:12px}
+.bulk button{flex:1;padding:11px 8px;border:1px solid var(--border);border-radius:12px;background:var(--panel);color:var(--text);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.bulk button:disabled{opacity:.4;cursor:default}
 </style>
 </head>
 <body>
@@ -170,6 +173,10 @@
     <button onclick="openSettings()">⚙<br>Настройки</button>
   </div>
 
+  <div class="bulk" id="bulk">
+    <button id="markAllBtn" onclick="setAll(true)">✅ Отметить все</button>
+    <button id="unmarkAllBtn" onclick="setAll(false)">⬜ Снять отметки</button>
+  </div>
   <button class="chip" id="closedBtn" onclick="toggleClosed()" style="display:none"></button>
   <div id="sections"></div>
   <button class="addhere" onclick="openSectionModal(null)">📂 Добавить блок</button>
@@ -373,6 +380,10 @@
     const closedN = P.sections.reduce((a, s) => a + s.tasks.filter(isDone).length, 0);
     $("closedBtn").style.display = closedN ? "" : "none";
     $("closedBtn").textContent = showClosed ? "Скрыть закрытые" : `Показать закрытые (${closedN})`;
+    const allN = P.sections.reduce((a, s) => a + s.tasks.length, 0);
+    $("bulk").style.display = allN ? "" : "none";
+    $("markAllBtn").disabled = closedN === allN;
+    $("unmarkAllBtn").disabled = !closedN;
     // кошельки (фонды) всегда сверху
     $("sections").innerHTML = P.sections.filter(isFundSec).concat(P.sections.filter(x => !isFundSec(x))).map(sectionHtml).join("") +
       (P.sections.length ? "" : `<div class="empty" style="text-align:center;padding:24px 0">Блоков нет. Нажмите «📂 Добавить блок».</div>`);
@@ -459,6 +470,18 @@
   function toggleDone(id, val) {
     const f = findTask(id); if (!f) return;
     f.task.done = !!val;
+    snd(val ? "done" : "undo");
+    persist(); render();
+  }
+
+  // Отметить или снять сразу все задачи открытого месяца (расходы, доходы, фонды)
+  function setAll(val) {
+    const list = P.sections.flatMap(s => s.tasks).filter(t => isDone(t) !== val);
+    if (!list.length) return;
+    const q = val ? `Отметить все задачи (${list.length}) за ${monthLabel(viewYm)}? Доходы тоже станут полученными.`
+                  : `Снять отметки (${list.length}) за ${monthLabel(viewYm)}?`;
+    if (!confirm(q)) return;
+    list.forEach(t => { t.done = val; });
     snd(val ? "done" : "undo");
     persist(); render();
   }
