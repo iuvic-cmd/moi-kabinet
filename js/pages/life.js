@@ -14,7 +14,32 @@
     P.add("money", () => location.replace("fin.html"));
     P.add("courier", () => location.replace("index.html"));
     P.add("more", () => location.replace("settings.html"));
+    // «Жизнь»: сверху план месяца, ниже разделы плитками с короткой сводкой
+    function lifeHub(el) {
+        const ym = D.month(), plans = AppStorage.get("plans", {}) || {}, plan = plans[ym];
+        const T = plan && Plan.totals(plan, Plan.fundCarry(plans, ym, "fact"));
+        const pct = T && T.plan ? Math.min(100, Math.round(T.fact / T.plan * 100)) : 0;
+        const hero = `<a class="hero" href="plan.html"><small>План: ${esc(Plan.monthLabel(ym).toLowerCase())}</small>` + (T && T.plan
+            ? `<span>${T.left > 0 ? "Осталось заплатить" : "Всё оплачено"}</span><b class="${T.left > 0 ? "due" : "ok"}">${fmt(Math.round(T.left > 0 ? T.left : T.fact))} лей</b><div class="bar"><i style="width:${pct}%"></i></div><small>Оплачено ${fmt(Math.round(T.fact))} из ${fmt(Math.round(T.plan))}</small>`
+            : `<b>Открыть план</b>`) + `</a>`;
+        const open = Cab.list("cab_tasks").filter(t => t.status !== "Выполнена" && t.type !== "Заметка").length;
+        const habits = Cab.list("cab_habits"), done = habits.filter(h => (h.days || {})[today()]).length;
+        const count = (n, label, empty) => n ? `${label}: ${n}` : empty;
+        const tiles = [
+            ["📅", "Календарь и задачи", "#calendar", count(open, "Открытых дел", "Дел нет")],
+            ["🎯", "Цели", "#goals", count(Cab.goals().length, "Целей", "Добавить цель")],
+            ["🚗", "Транспорт", "#auto", count(Cab.list("cab_cars").length, "Машин", "Скутер и авто")],
+            ["❤️", "Здоровье и привычки", "#health", habits.length ? `Сегодня ${done} из ${habits.length}` : "Добавить привычку"],
+            ["🧰", "Покупки и имущество", "#property", count(Cab.list("cab_wishes").filter(w => !w.done).length, "Хочу купить", "Вещи и покупки")],
+            ["🗂", "Документы", "#docs", "Фото и PDF"]
+        ];
+        el.innerHTML = P.head("Жизнь", "") + hero + `<div class="tiles">` + tiles.map(([i, t, h, s]) => `<a href="${h}"><span>${i}</span><b>${t}</b><small>${esc(s)}</small></a>`).join("") + `</div>`;
+        // iOS: на коротком экране нижнее меню может «повиснуть» выше края — заставляем пересчитать положение
+        const bar = document.querySelector(".tabbar");
+        if (bar) setTimeout(() => { bar.style.display = "none"; void bar.offsetHeight; bar.style.display = ""; }, 250);
+    }
     Object.keys(HUBS).forEach(key => P.add(key, el => {
+        if (key === "life") return lifeHub(el);
         const [title, items] = HUBS[key];
         el.innerHTML = P.head(title, "") + P.card("", items.map(([i, t, h]) => `<a class="row" href="${h}"><span>${i} ${t}</span><b>›</b></a>`).join(""));
     }));
