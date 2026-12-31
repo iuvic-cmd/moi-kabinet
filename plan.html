@@ -761,7 +761,7 @@
   function openMonth(k) { viewYm = k; closeMonths(); render(); window.scrollTo(0, 0); }
   function createNext() { askCreate(addMonth(Object.keys(plans).sort().pop() || curYm(), 1)); }
   let pendingYm = null;
-  function askCreate(ym) { pendingYm = ym; $("createTitle").textContent = `Создать «${monthLabel(ym)}»`; $("createModal").classList.add("on"); }
+  function askCreate(ym) { pendingYm = ym; $("createTitle").textContent = `Месяца «${monthLabel(ym)}» ещё нет. Создать?`; $("createModal").classList.add("on"); }
   function closeCreate() { $("createModal").classList.remove("on"); pendingYm = null; }
   function doCreate(carry) { const ym = pendingYm; closeCreate(); closeMonths(); if (ym) createMonth(ym, carry); }
   function deleteMonth(k) {
