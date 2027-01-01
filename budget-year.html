@@ -112,11 +112,13 @@ function render() {
   }
   const d = YB.view(ym, own.blocks), tot = t => d.filter(b => b.type === t).reduce((s, b) => s + b.items.reduce((a, it) => a + (+it.plan || 0), 0), 0);
   if (isCur) h += `<div class="card"><h2>Итог: хватит ли денег</h2>${YB.balanceRows(YB.balance(ym, Plan.mirror(ym)))}</div>`;
+  const items = t => d.filter(b => b.type === t).flatMap(b => b.items).filter(it => +it.plan).map(it => [it.title + (it.done ? " ✓" : ""), fmt(Math.round(+it.plan))]);
+  const months1 = SH.map((n, k) => [n, ymOf(k) <= ym ? (YB.totals(ymOf(k)) || {}).save || 0 : 0]);
   h += `<div class="card"><h2>План месяца</h2>
-    ${line("💵 Доходы", sg(T.in))}${line("💳 Платежи (котёл, долги)", sg(-T.out))}${line("🍽 Жизнь", sg(-T.live))}${T.save ? line("🛡 В подушку", sg(-T.save)) : ""}
-    ${line("🏦 Накопится с начала года (по плану)", fmt(Math.round(SH.reduce((s, n, k) => s + (ymOf(k) <= ym ? (YB.totals(ymOf(k)) || {}).save || 0 : 0), 0))))}
+    ${YB.fold("💵 Доходы", sg(T.in), items("in"))}${YB.fold("💳 Платежи (котёл, долги)", sg(-T.out), items("out"))}${YB.fold("🍽 Жизнь", sg(-T.live), items("live"))}${T.save ? YB.fold("🛡 В подушку", sg(-T.save), items("save")) : ""}
+    ${YB.fold("🏦 Накопится с начала года (по плану)", fmt(Math.round(months1.reduce((s, x) => s + x[1], 0))), months1.filter(x => x[1]).map(([n, v]) => [n, fmt(Math.round(v))]))}
     ${T.take ? line("💰 Из накоплений", "+" + fmt(Math.round(T.take)), "g") : ""}
-    ${line("＝ Остаётся", sg(T.free), T.free < 0 ? "r" : "g", T.free < 0 ? YB.cushion(AppStorage.get("budget_own", {}), ym).bal > 0 ? "месяц в минус — можно взять из накоплений в конструкторе" : "месяц в минус, накоплений не хватает" : "")}</div>`;
+    ${YB.fold("＝ Остаётся", sg(T.free), [["Доходы", sg(T.in)], ["Платежи", sg(-T.out)], ["Жизнь", sg(-T.live)], ...(T.save ? [["В подушку", sg(-T.save)]] : []), ...(T.take ? [["Из накоплений", "+" + sg(T.take)]] : []), ["Итого", sg(T.free)]], T.free < 0 ? "r" : "g", T.free < 0 ? YB.cushion(AppStorage.get("budget_own", {}), ym).bal > 0 ? "месяц в минус — можно взять из накоплений в конструкторе" : "месяц в минус, накоплений не хватает" : "")}</div>`;
   d.filter(b => b.type !== "save").forEach(b => {
     h += `<div class="card"><h2>${esc(b.title)}</h2>${b.items.map(it => line(esc(it.title), fmt(Math.round(+it.plan || 0)), "", it.work ? it.work : it.fx ? "платится отдельно, в дневной лимит не входит" : "", it.done)).join("")}<div class="row"><b>Итого</b><b>${fmt(Math.round(b.items.reduce((a, it) => a + (+it.plan || 0), 0)))}</b></div></div>`;
   });
