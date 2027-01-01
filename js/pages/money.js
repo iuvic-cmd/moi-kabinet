@@ -103,19 +103,13 @@
         if (!budget || !budget.blocks) return P.card("Ближайшие события", P.rows(events.slice(0, 8).map(eventRow), "На 30 дней ничего не запланировано"), '<a href="#calendar">Календарь</a>');
         let auto = new Set();
         try { auto = Plan.mirror(ym); } catch (e) { console.error(e); }
-        const due = [];
-        budget.blocks.forEach(b => b.items.forEach(it => {
-            if (!(b.type === "out" || (b.type === "live" && it.fx)) || it.done || auto.has(it.id)) return;
-            const sum = UI.r2(num(it.plan) - num(it.fact));
-            if (!(sum > 0)) return;
-            const e = events.find(x => x.pay && x.title === it.title && x.date.startsWith(ym));
-            due.push({ title: it.title, sum, date: e ? e.date : "" });
-        }));
-        due.sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"));
+        const B = YB.balance(ym, auto);
+        const due = B.due.map(d => { const e = events.find(x => x.pay && x.title === d.title && x.date.startsWith(ym)); return Object.assign({ date: e ? e.date : "" }, d); })
+            .sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"));
         const rows = due.map(d => `<a class="row" href="budget-year.html"><span>${esc(d.title)}${d.date ? `<small>${P.date(d.date)}</small>` : ""}</span><b>${fmt(d.sum)}</b></a>`);
-        if (due.length) rows.push(`<div class="row"><span><b>Итого не оплачено</b></span><b>${fmt(UI.r2(due.reduce((a, d) => a + d.sum, 0)))}</b></div>`);
+        rows.push(YB.balanceRows(B));
         rows.push(...events.filter(e => !e.pay && (e.overdue || e.date.startsWith(ym))).map(eventRow));
-        return P.card("Ближайшие события", P.rows(rows, "В этом месяце всё оплачено"), '<a href="budget-year.html">Бюджет</a>');
+        return P.card("Ближайшие события", rows.join(""), '<a href="budget-year.html">Бюджет</a>');
     }
     // Смена и скутер на Главной: только показ, записываются они в today.html и cash.html
     function courierCard() {
