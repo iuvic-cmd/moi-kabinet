@@ -143,6 +143,7 @@ function dayRow(T, daysLeft, liveLeft) {
 
 function render() {
   $("ttl").textContent = ymTitle(ym);
+  syncPaid();
   refreshSpent();
   const M = cur();
   if (!M) {
@@ -184,6 +185,7 @@ function render() {
         <div class="mut">${linked ? "🔗 " + esc(it.cat.replace(/^[^A-Za-zА-Яа-яЁё0-9]+/, "")) + " · " : ""}${f > 0 ? "факт " + fmt(Math.round(f)) : "факта нет"}</div></div>
         <b class="${b.type !== "in" && f > num(it.plan) && num(it.plan) > 0 ? "r" : ""}">${fmt(Math.round(num(it.plan)))}</b></div>`;
     });
+    if (b.items.length) h += `<div class="item"><div class="tx"><div class="nm">Итого</div><div class="mut">факт ${fmt(Math.round(s.f))}</div></div><b>${fmt(Math.round(s.p))}</b></div>`;
     h += `<button class="btn btn-line" style="margin:8px 0 0" onclick="editItem(${bi},-1)">＋ Строка</button></div>`;
   });
   h += `<button class="btn btn-primary" onclick="toPlan()">📋 Перенести в план месяца</button>`;
@@ -206,7 +208,7 @@ function startTemplate() {
 function startEmpty() { DATA[ym] = { blocks: [] }; save(); render(); }
 function startCopy(from) {
   const src = JSON.parse(JSON.stringify(DATA[from]));
-  src.blocks.forEach(b => { b.id = uid(); b.items.forEach(it => { it.id = uid(); it.done = false; it.fact = ""; }); });
+  src.blocks.forEach(b => { b.id = uid(); b.items.forEach(it => { it.id = uid(); it.done = false; it.fact = ""; delete it.op; }); });
   delete src.take;
   DATA[ym] = src; save(); render();
 }
@@ -215,7 +217,36 @@ function deleteMonth() {
   delete DATA[ym]; save(); render();
 }
 function takeSaved(v) { if (v > 0) cur().take = v; else delete cur().take; save(); render(); }
-function toggle(bi, ii, on) { cur().blocks[bi].items[ii].done = !!on; save(); render(); }
+// Галочка в «Жизни» — это настоящий расход: деньги уходят из кошелька и из котла. Снятие галочки отменяет расход.
+function toggle(bi, ii, on) {
+  const b = cur().blocks[bi], it = b.items[ii];
+  if (b.type !== "live" || it.fx || (!on && !it.op)) { it.done = !!on; save(); render(); return; }
+  render(); // пока оплата не подтверждена, галочка остаётся как была
+  if (!on) {
+    if (!confirm(`Отменить расход «${it.title}»? Деньги вернутся в кошелёк.`)) return;
+    try { FinanceAPI.undo(it.op); } catch (e) { alert(e.message || e); return; }
+    it.done = false; it.fact = ""; delete it.op; save(); render(); return;
+  }
+  const wallets = Object.keys(State.getWallets()).map(w => ({ v: w, t: w }));
+  modal("Оплата: " + it.title, [
+    { id: "s", label: "Сколько заплатили, лей", num: true, value: it.plan || "" },
+    { id: "w", label: "Из какого кошелька", value: wallets[0] && wallets[0].v, options: wallets }
+  ], v => {
+    const id = FinanceAPI.spend({ date: UI.date.stamp(new Date()), wallet: v.w, amount: num(v.s), category: it.cat || "📦 Прочее", note: it.title, addCategory: true, pm: ym });
+    const ops = State.getOps(), z = ops.find(o => String(o.id) === String(id));
+    z.yb = it.id; State.setOps(ops); // плановая оплата: уменьшает котёл, но не считается перебором за сегодня
+    it.done = true; it.fact = num(v.s); it.op = id;
+  });
+}
+// расход удалили в истории — снимаем галочку
+function syncPaid() {
+  const M = cur(); if (!M) return;
+  const ops = State.getOps(); let changed = false;
+  M.blocks.forEach(b => b.items.forEach(it => {
+    if (it.op && !ops.some(o => String(o.id) === String(it.op) && o.yb === it.id)) { it.done = false; it.fact = ""; delete it.op; changed = true; }
+  }));
+  if (changed) save();
+}
 
 /* ---------- справочник статей ---------- */
 const dictCard = () => `<div class="card"><h2>Справочник статей: ${Dict.list().length}</h2>
@@ -288,6 +319,8 @@ function editItem(bi, ii) {
     let title = v.t.trim(); if (!title) throw new Error("Введите название");
     if (!it || title !== it.title) title = Dict.fix(title);
     const row = { id: it ? it.id : uid(), title, plan: Math.max(0, num(v.p)), fact: String(v.f).trim() === "" ? "" : num(v.f), done: it ? !!it.done : false, cat: v.c || "" };
+    if (it && it.op) row.op = it.op;
+    if (it && it.fx) row.fx = it.fx;
     if (it) b.items[ii] = row; else b.items.push(row);
   }, it ? moveBtns("i", bi, ii) : "");
   if (!Dict.list().length) return;
