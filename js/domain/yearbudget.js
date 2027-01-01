@@ -65,5 +65,39 @@
     else { lvl = "good"; msg = PRAISE[k]; }
     return { allow, spentToday: S.today, rest: Math.max(0, allow - S.today), cap: T.liveCap, spent: S.tot, monthLeft, left, lvl, msg };
   }
-  g.YB = { YEAR, isYb, totals, cushion, today, spentOps, ymOf };
+  // ЕДИНОЕ ПРАВИЛО для всех экранов: ещё придёт − ещё не оплачено − ещё на жизнь = останется / не хватает.
+  // Строка считается по остатку (план − факт), с галочкой — 0. Зарплата — не сумма из бюджета, а то,
+  // что по «Учёту» ещё не получено за прошлый месяц. Деньги на счетах не учитываются.
+  // auto — строки, оплаченные в других разделах (Plan.mirror).
+  function balance(ym, auto) {
+    const d = load()[ym]; if (!d || !d.blocks) return null;
+    auto = auto || new Set();
+    const r2 = v => Math.round(v * 100) / 100, n = v => +v || 0;
+    const sal = Calc.salary(UI.date.shift(ym + "-01", -1).slice(0, 7)), fromWork = sal.accrued > 0;
+    const spent = Calc.spentTree(ym, true) || {}, key = s => String(s).toLowerCase().replace(/[^a-zа-яё0-9]+/g, "");
+    const due = []; let living = 0, other = 0, planned = 0, salBudget = 0;
+    d.blocks.forEach(b => b.items.forEach(it => {
+      const salaryRow = b.type === "in" && fromWork && /зарплат/i.test(it.title);
+      if (salaryRow) { planned += n(it.plan); return; }
+      if (b.type === "save" || it.done || auto.has(it.id)) return;
+      const k = it.cat && b.type !== "in" && Object.keys(spent).find(c => key(c) === key(it.cat));
+      const rest = r2(Math.max(0, n(it.plan) - (k ? n(spent[k].sum) : n(it.fact))));
+      if (!rest) return;
+      if (b.type === "in") other += rest;
+      else if (b.type === "out" || it.fx) due.push({ title: it.title, sum: rest });
+      else living += rest;
+    }));
+    salBudget = planned;
+    const salary = fromWork ? sal.due : 0, unpaid = r2(due.reduce((a, x) => a + x.sum, 0)), income = r2(salary + other);
+    return { due, unpaid, living: r2(living), salary, salBudget, fromWork, other: r2(other), income, gap: r2(income - unpaid - living) };
+  }
+  // Одинаковые строки итога для главной, «Бюджета» и конструктора
+  function balanceRows(B) {
+    const line = (t, sub, v, cls) => `<div class="row"><div>${t}${sub ? `<div class="mut">${sub}</div>` : ""}</div><b class="${cls || ""}">${v}</b></div>`;
+    const bad = B.gap < 0;
+    return line("Не оплачено", "", UI.fmt(B.unpaid)) + line("Ещё на жизнь", "", UI.fmt(B.living)) +
+      line("Ещё придёт", B.fromWork ? `зарплата по «Учёту» ${UI.fmt(B.salary)}${B.salBudget ? ` (в бюджете ${UI.fmt(B.salBudget)})` : ""} + прочее ${UI.fmt(B.other)}` : "по бюджету", UI.fmt(B.income)) +
+      line(`<b>${bad ? "Не хватает" : "Останется"}</b>`, "без денег на счетах", `<span style="color:var(${bad ? "--red" : "--green"})">${UI.fmt(Math.abs(B.gap))}</span>`);
+  }
+  g.YB = { balance, balanceRows, YEAR, isYb, totals, cushion, today, spentOps, ymOf };
 })(window);
