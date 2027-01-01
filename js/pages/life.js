@@ -79,16 +79,25 @@
         events.forEach(e => (by[e.date] = by[e.date] || []).push(e));
         const [y, m] = month.split("-").map(Number), first = (new Date(y, m - 1, 1).getDay() + 6) % 7;
         let cells = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map(x => `<i>${x}</i>`).join("") + "<span></span>".repeat(first);
+        // Цвет и подпись плитки — по самому важному событию дня: просрочка, платёж, дата, задача, прочее
+        const look = list => {
+            const pick = [[e => e.overdue, "late", "Долг"], [e => e.pay, "pay", "Платёж"], [e => e.kind.startsWith("⭐"), "date", "Дата"], [e => e.kind.startsWith("✅"), "task", "Задача"], [() => true, "other", ""]];
+            for (const [test, cls, label] of pick) {
+                const e = list.find(test);
+                if (e) return [cls, cls === "late" ? "Просроч." : label || e.kind.replace(/^\S+\s/, "")];
+            }
+        };
         for (let d = 1; d <= D.daysIn(month); d++) {
             const ds = month + "-" + String(d).padStart(2, "0");
-            cells += `<button class="${ds === sel ? "sel " : ""}${ds === today() ? "today" : ""}" ${P.on(() => { sel = ds; P.render(); })}>${d}<em>${by[ds] ? "●" : ""}</em></button>`;
+            const list = by[ds] || [], [cls, label] = list.length ? look(list) : ["", ""], pay = list.reduce((a, e) => a + (e.pay ? e.amount : 0), 0);
+            cells += `<button class="${cls}${ds === sel ? " sel" : ""}${ds === today() ? " today" : ""}" ${P.on(() => { sel = ds; P.render(); })}><b>${d}</b><small>${esc(label)}</small><em>${pay ? fmt(Math.round(pay)) : list.length > 1 ? "+" + (list.length - 1) : "—"}</em></button>`;
         }
         const tasks = Cab.list("cab_tasks").filter(t => filter === "all" ? true : filter === "notes" ? t.type === "Заметка" : filter === "done" ? t.status === "Выполнена" : t.status !== "Выполнена" && t.type !== "Заметка")
             .sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"));
         const shift = n => () => { month = D.shift(month, n); sel = month + "-01"; P.render(); };
         const overdue = events.filter(e => e.overdue);
         el.innerHTML = P.head("Календарь", "Дела, платежи и сроки") +
-            P.card("", `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><button class="bt" style="width:auto;margin:0" aria-label="Предыдущий месяц" ${P.on(shift(-1))}>‹</button><b>${UI.MONTHS[m - 1]} ${y}</b><button class="bt" style="width:auto;margin:0" aria-label="Следующий месяц" ${P.on(shift(1))}>›</button></div><div class="cal">${cells}</div>`) +
+            P.card("", `<div class="cal-head"><button aria-label="Предыдущий месяц" ${P.on(shift(-1))}>◀</button><b>${UI.MONTHS[m - 1]} ${y}</b><button aria-label="Следующий месяц" ${P.on(shift(1))}>▶</button></div><div class="cal ev">${cells}</div>`) +
             (overdue.length ? P.card("Просрочено", overdue.map(P.eventRow).join("")) : "") +
             P.card(P.date(sel), P.rows((by[sel] || []).map(P.eventRow), "Событий нет")) +
             P.button("➕ Задача, дата или заметка", () => P.taskForm(), "pri") +
