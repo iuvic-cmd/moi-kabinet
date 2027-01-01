@@ -95,6 +95,28 @@
         return `<a class="row" href="${href}"><span>${esc(e.title)}<small>${esc(e.kind)} · ${e.overdue ? "просрочено, " : ""}${P.date(e.date)}</small></span><b class="${e.overdue ? "bad" : ""}">${e.amount ? fmt(e.amount) : ""}</b></a>`;
     }
     P.eventRow = eventRow;
+    // «Ближайшие события» на Главной: неоплаченные обязательства из бюджета текущего месяца (бюджет главный, план — черновик).
+    // Это блоки «Платежи» и фиксированные строки «Жизни» (fx). Оплаченное в других разделах тоже считается оплаченным, как в бюджете.
+    // Задачи и даты календаря (не платежи) остаются; без бюджета на месяц — обычный список событий.
+    function monthCard() {
+        const ym = D.month(), budget = (AppStorage.get("budget_own", {}) || {})[ym], events = Cab.events(30);
+        if (!budget || !budget.blocks) return P.card("Ближайшие события", P.rows(events.slice(0, 8).map(eventRow), "На 30 дней ничего не запланировано"), '<a href="#calendar">Календарь</a>');
+        let auto = new Set();
+        try { auto = Plan.mirror(ym); } catch (e) { console.error(e); }
+        const due = [];
+        budget.blocks.forEach(b => b.items.forEach(it => {
+            if (!(b.type === "out" || (b.type === "live" && it.fx)) || it.done || auto.has(it.id)) return;
+            const sum = UI.r2(num(it.plan) - num(it.fact));
+            if (!(sum > 0)) return;
+            const e = events.find(x => x.pay && x.title === it.title && x.date.startsWith(ym));
+            due.push({ title: it.title, sum, date: e ? e.date : "" });
+        }));
+        due.sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"));
+        const rows = due.map(d => `<a class="row" href="budget-year.html"><span>${esc(d.title)}${d.date ? `<small>${P.date(d.date)}</small>` : ""}</span><b>${fmt(d.sum)}</b></a>`);
+        if (due.length) rows.push(`<div class="row"><span><b>Итого не оплачено</b></span><b>${fmt(UI.r2(due.reduce((a, d) => a + d.sum, 0)))}</b></div>`);
+        rows.push(...events.filter(e => !e.pay && (e.overdue || e.date.startsWith(ym))).map(eventRow));
+        return P.card("Ближайшие события", P.rows(rows, "В этом месяце всё оплачено"), '<a href="budget-year.html">Бюджет</a>');
+    }
     // Смена и скутер на Главной: только показ, записываются они в today.html и cash.html
     function courierCard() {
         const day = (State.getDays() || {})[today()], month = Calc.month(today().slice(0, 7)), s = Cab.scooter();
@@ -191,7 +213,7 @@
         const tile = (label, value, cls) => P.stat(label, value, cls, () => explain(label));
         Cab.snapshotWorth();
         const n = Cab.netWorth(), free = Cab.freeMoney(), ym = today().slice(0, 7);
-        const r = Cab.report(ym + "-01", Cab.dayIn(ym, 31)), ev = Cab.events(30), goals = Cab.goals().slice(0, 3);
+        const r = Cab.report(ym + "-01", Cab.dayIn(ym, 31)), goals = Cab.goals().slice(0, 3);
         const quick = [["➕", "Доход", () => opForm("Доход")], ["➖", "Расход", () => opForm("Трата")], ["🔄", "Перевод", transferForm], ["🤝", "Долг", debtForm],
             ["🧾", "Платёж", () => obligForm()], ["✅", "Задача", () => P.taskForm()], ["🎯", "Цель", () => P.goalForm()], ["🛵", "Смена", () => { location.href = "today.html"; }]];
         const wallets = State.getWallets();
@@ -204,7 +226,7 @@
             `${tile("Наличные", M(n.cash))}${tile("Банковские счета", M(n.bank))}${tile("Карты", M(n.cards))}${tile("Задолженность", M(n.debtTotal), n.debtTotal ? "bad" : "")}` +
             `${tile("Доходы за месяц", M(r.income), "ok")}${tile("Расходы за месяц", M(r.expense))}${tile("Активы", M(n.assets))}${tile("К оплате до конца месяца", M(free.due))}</div>` +
             P.card("Счета", P.rows(Object.keys(wallets).map(w => P.row(w, Cab.accMeta(w).type, fmt(wallets[w]) + " " + P.sign(w), () => { location.hash = "accounts"; }))), '<a href="#accounts">Управлять</a>') +
-            P.card("Ближайшие события", P.rows(ev.slice(0, 8).map(eventRow), "На 30 дней ничего не запланировано"), '<a href="#calendar">Календарь</a>') +
+            monthCard() +
             P.card("Финансовые цели", P.rows(goals.map(g => `<a class="row" href="app.html#goals"><span style="flex:1">${esc(g.name)}<div class="bar"><i style="width:${g.pct}%"></i></div></span><b>${g.pct}%</b></a>`), "Целей пока нет"), '<a href="#goals">Все</a>');
     });
 
