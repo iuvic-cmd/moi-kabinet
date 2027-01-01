@@ -101,7 +101,7 @@
     auto = auto || new Set();
     const r2 = v => Math.round(v * 100) / 100, n = v => +v || 0;
     const spent = Calc.spentTree(ym, true) || {}, key = s => String(s).toLowerCase().replace(/[^a-zа-яё0-9]+/g, "");
-    const due = []; let living = 0, other = 0, salary = 0, fromWork = "";
+    const due = [], lifeList = [], otherList = []; let living = 0, other = 0, salary = 0, fromWork = "";
     view(ym, d.blocks).forEach(b => b.items.forEach(it => {
       if (it.work) fromWork = it.work;
       if (b.type === "save" || it.done || auto.has(it.id)) return;
@@ -109,20 +109,31 @@
       const rest = r2(Math.max(0, n(it.plan) - (k ? n(spent[k].sum) : n(it.fact))));
       if (!rest) return;
       if (it.work) salary = r2(salary + rest);
-      else if (b.type === "in") other += rest;
+      else if (b.type === "in") { other += rest; otherList.push({ title: it.title, sum: rest }); }
       else if (b.type === "out" || it.fx) due.push({ title: it.title, sum: rest });
-      else living += rest;
+      else { living += rest; lifeList.push({ title: it.title, sum: rest }); }
     }));
     const unpaid = r2(due.reduce((a, x) => a + x.sum, 0)), income = r2(salary + other);
-    return { due, unpaid, living: r2(living), salary, fromWork, other: r2(other), income, gap: r2(income - unpaid - living) };
+    const prev = UI.date.shift(ym + "-01", -1).slice(0, 7), S = Calc.salary(prev);
+    return { lifeList, otherList, sal: { accrued: S.accrued, received: S.received, withheld: S.tax || 0, due: S.due }, due, unpaid, living: r2(living), salary, fromWork, other: r2(other), income, gap: r2(income - unpaid - living) };
   }
   // Одинаковые строки итога для главной, «Бюджета» и конструктора
+  // Каждая строка раскрывается по нажатию и показывает, из чего сложилась сумма.
   function balanceRows(B) {
-    const line = (t, sub, v, cls) => `<div class="row"><div>${t}${sub ? `<div class="mut">${sub}</div>` : ""}</div><b class="${cls || ""}">${v}</b></div>`;
-    const bad = B.gap < 0;
-    return line("Не оплачено", "", UI.fmt(B.unpaid)) + line("Ещё на жизнь", "", UI.fmt(B.living)) +
-      line("Ещё придёт", B.fromWork ? `зарплата ${B.fromWork} ${UI.fmt(B.salary)} + прочее ${UI.fmt(B.other)}` : "по бюджету", UI.fmt(B.income)) +
-      line(`<b>${bad ? "Не хватает" : "Останется"}</b>`, "без денег на счетах", `<span style="color:var(${bad ? "--red" : "--green"})">${UI.fmt(Math.abs(B.gap))}</span>`);
+    const esc = UI.esc, f = v => UI.fmt(Math.round(v * 100) / 100), bad = B.gap < 0;
+    const item = (t, v) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0 5px 12px;font-size:13px"><span class="mut">${t}</span><span style="white-space:nowrap">${v}</span></div>`;
+    const list = a => a.length ? a.map(x => item(esc(x.title), f(x.sum))).join("") : item("Пусто", "");
+    const line = (t, sub, v, body) => `<details class="bal" style="border-top:1px solid var(--border)"><summary class="row" style="border:0;cursor:pointer;list-style:none"><div>${t} <span class="mut">▾</span>${sub ? `<div class="mut">${sub}</div>` : ""}</div><b>${v}</b></summary><div style="padding-bottom:8px">${body}</div></details>`;
+    const S = B.sal, tax = B.fromWork ? Math.max(0, S.due - B.salary) : 0;
+    const income = (B.fromWork ? item("Начислено за прошлый месяц", f(S.accrued)) + item("Уже получено", "−" + f(S.received)) +
+      (S.withheld ? item("Налог удержан", "−" + f(S.withheld)) : "") + (tax ? item("Ожидаемый налог (оценка)", "−" + f(tax)) : "") +
+      item("Зарплата ещё придёт", f(B.salary)) : "") + list(B.otherList);
+    return `<style>.bal>summary::-webkit-details-marker{display:none}</style>` +
+      line("Не оплачено", "", f(B.unpaid), list(B.due)) +
+      line("Ещё на жизнь", "", f(B.living), list(B.lifeList)) +
+      line("Ещё придёт", B.fromWork ? `зарплата ${f(B.salary)} + прочее ${f(B.other)}` : "по бюджету", f(B.income), income) +
+      line(`<b>${bad ? "Не хватает" : "Останется"}</b>`, "без денег на счетах", `<span style="color:var(${bad ? "--red" : "--green"})">${f(Math.abs(B.gap))}</span>`,
+        item("Ещё придёт", f(B.income)) + item("Не оплачено", "−" + f(B.unpaid)) + item("Ещё на жизнь", "−" + f(B.living)) + item("Итого", (bad ? "−" : "") + f(Math.abs(B.gap))));
   }
   g.YB = { view, balance, balanceRows, YEAR, isYb, totals, cushion, today, spentOps, ymOf };
 })(window);
