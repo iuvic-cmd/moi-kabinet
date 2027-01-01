@@ -119,6 +119,11 @@
   }
   // Одинаковые строки итога для главной, «Бюджета» и конструктора
   // Каждая строка раскрывается по нажатию и показывает, из чего сложилась сумма.
+  // Раскрывающаяся строка для «Плана месяца»: items — [название, значение]
+  function fold(title, value, items, cls, sub) {
+    const rows = items.map(([t, v]) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0 5px 12px;font-size:13px"><span class="mut">${UI.esc(t)}</span><span style="white-space:nowrap">${v}</span></div>`).join("");
+    return `<style>.bal>summary::-webkit-details-marker{display:none}</style><details class="bal" style="border-top:1px solid var(--border)"><summary class="row" style="border:0;cursor:pointer;list-style:none"><div>${title} <span class="mut">▾</span>${sub ? `<div class="mut">${sub}</div>` : ""}</div><b class="${cls || ""}">${value}</b></summary><div style="padding-bottom:8px">${rows || '<div class="mut" style="padding-left:12px">Пусто</div>'}</div></details>`;
+  }
   function balanceRows(B) {
     const esc = UI.esc, f = v => UI.fmt(Math.round(v * 100) / 100), bad = B.gap < 0;
     const item = (t, v) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0 5px 12px;font-size:13px"><span class="mut">${t}</span><span style="white-space:nowrap">${v}</span></div>`;
@@ -135,5 +140,5 @@
       line(`<b>${bad ? "Не хватает" : "Останется"}</b>`, "без денег на счетах", `<span style="color:var(${bad ? "--red" : "--green"})">${f(Math.abs(B.gap))}</span>`,
         item("Ещё придёт", f(B.income)) + item("Не оплачено", "−" + f(B.unpaid)) + item("Ещё на жизнь", "−" + f(B.living)) + item("Итого", (bad ? "−" : "") + f(Math.abs(B.gap))));
   }
-  g.YB = { view, balance, balanceRows, YEAR, isYb, totals, cushion, today, spentOps, ymOf };
+  g.YB = { fold, view, balance, balanceRows, YEAR, isYb, totals, cushion, today, spentOps, ymOf };
 })(window);
