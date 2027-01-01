@@ -159,7 +159,7 @@
             sec.tasks.forEach(t => {
                 if (strict && goodBm(t) && t.bm !== P.ym) { skippedBm++; return; }
                 const p = num(t.plan), f = isDone(t) ? p : 0;
-                const row = { title: t.title, plan: p, done: isDone(t), src: String(t.src || ""), links: linksOf(t), spent: 0 };
+                const row = { id: t.id, title: t.title, plan: p, done: isDone(t), src: String(t.src || ""), links: linksOf(t), spent: 0 };
                 if (isIncSec(sec)) { incPlan += p; incFact += f; if (row.links.length) incRows.push(row); return; }
                 if (isFundSec(sec)) {
                     if (taskKind(t) === "in" && t.who !== "other") { savedPlan += p; savedFact += f; }
@@ -272,7 +272,8 @@
             if (type === "out" && myShare && /взнос.*кот[её]л/i.test(it.title)) { myShare.plan = p; count++; return; }
             const old = pool.find(t => !used.has(t) && canon(t.title) === canon(it.title));
             if (old) used.add(old);
-            const t = Object.assign({ id: newId(), note: "", src: "manual" }, old, { title: it.title, plan: p, done: !!((old && old.done) || it.done) });
+            const t = Object.assign({ id: newId(), note: "", src: "manual" }, old, { title: it.title, plan: p, done: !!(it.done || (old && old.done && !old.paid)) });
+            if (type !== "save") { t.bid = it.id; t.paid = !!it.done; } // paid — отмечено бюджетом, в плане не снимается
             delete t.pct; delete t.pctBase; delete t.bm;
             if (type === "save") t.kind = "in"; else delete t.kind;
             if (!(t.link && t.link.length)) {
@@ -289,13 +290,38 @@
         const removed = [];
         mine.forEach(s => {
             const rest = s.tasks.filter(t => !used.has(t)), paid = rest.filter(isDone);
-            rest.filter(t => !isDone(t)).forEach(t => removed.push(t.title));
-            if (!paid.length) return;
+            // при автообновлении ручные задачи плана не трогаем: уходят только строки, удалённые в бюджете
+            const auto = !!(inst && inst.auto), stay = auto ? rest.filter(t => !t.bid || (isDone(t) && !t.paid)) : paid;
+            rest.filter(t => !stay.includes(t) && !isDone(t)).forEach(t => removed.push(t.title));
+            if (!stay.length && !(auto && !s.tasks.length)) return;
             const to = out.find(x => x.key === s.key);
-            if (to) to.tasks.push(...paid); else out.push(Object.assign({}, s, { tasks: paid }));
+            if (to) to.tasks.push(...stay); else out.push(Object.assign({}, s, { tasks: stay }));
         });
         P.sections = kept.concat(out);
         return { plan: P, count, removed };
+    }
+
+    // План — зеркало бюджета: обновляет уже созданный план месяца из конструктора. Прошлые месяцы не трогает.
+    // Возвращает id строк бюджета, оплаченных в других разделах (долг, кредит, категория): по ним галочка ставится сама.
+    function mirror(ym) {
+        const autoPaid = new Set();
+        const M = (AppStorage.get("budget_own", {}) || {})[ym], plans = AppStorage.get("plans", {}) || {};
+        if (!M || !Array.isArray(M.blocks) || !plans[ym] || ym < UI.date.month()) return autoPaid;
+        const names = key => (AppStorage.get(key, []) || []).map(x => x.nazvanie).filter(Boolean);
+        const debt = [...new Set((AppStorage.get("dolgi", []) || []).map(d => d.kto).filter(Boolean))];
+        const before = JSON.stringify(plans[ym]);
+        let n = 0;
+        const id = () => "b" + Date.now().toString(36) + (n++) + Math.random().toString(36).slice(2, 6);
+        const P = fromBudget(M, plans[ym], id, { card: names("kartki"), credit: names("kredity"), debt, dict: typeof Dict !== "undefined" ? Dict.list() : [], auto: true }).plan;
+        const V = budgetView(P, Calc.spentTree(ym, true) || {}, Calc.instSpent ? Calc.instSpent(ym) : []);
+        const rows = V.living.concat(V.pay);
+        P.sections.forEach(s => s.tasks.forEach(t => {
+            const r = t.bid && rows.find(x => x.id === t.id);
+            if (!r || isDone(t) || !r.links.length || !(r.plan > 0) || r.spent < r.plan - 0.5) return;
+            t.done = true; t.paid = true; autoPaid.add(t.bid);
+        }));
+        if (JSON.stringify(P) !== before) { plans[ym] = P; AppStorage.set("plans", plans); }
+        return autoPaid;
     }
 
     // Кратко по плану (для списка месяцев): n задач, d сделано, p/f — расходы (план/оплачено)
@@ -338,5 +364,5 @@
     }
 
     global.Plan = { MONTHS, num, addMonth, monthLabel, blankPlan, isIncSec, isFundSec, isExpSec, isDone, taskKind, secPayFrom,
-        pctBase, applyPct, fundList, fundNet, fundCarry, fundShortfall, isLivingSec, isStrict, linksOf, INST_KINDS, budgetView, totals, stats, buildMonth, fromBudget };
+        pctBase, applyPct, fundList, fundNet, fundCarry, fundShortfall, isLivingSec, isStrict, linksOf, INST_KINDS, budgetView, totals, stats, buildMonth, fromBudget, mirror };
 })(typeof window !== "undefined" ? window : globalThis);
