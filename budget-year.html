@@ -74,6 +74,8 @@ h2{font-size:15px;margin:4px 0 10px;color:var(--text-dim);font-weight:600}
 <script>Schema.run();</script>
 <script src="js/domain/selectors.js"></script>
 <script src="js/domain/yearbudget.js"></script>
+<script src="js/domain/plan.js"></script>
+<script src="js/domain/dict.js"></script>
 <script>
 try { Theme.init(); } catch (e) {}
 const esc = UI.esc, fmt = UI.fmt, $ = id => document.getElementById(id);
@@ -109,6 +111,7 @@ function render() {
     h += `<div class="card" style="text-align:center"><div class="mut">На жизнь в месяц (лимит)</div><div class="big g" style="font-size:36px">${fmt(Math.round(T.liveCap))}</div><div class="mut">≈ ${fmt(Math.round(T.liveCap / UI.date.daysIn(ym)))} лей в день</div></div>`;
   }
   const d = own.blocks, tot = t => d.filter(b => b.type === t).reduce((s, b) => s + b.items.reduce((a, it) => a + (+it.plan || 0), 0), 0);
+  if (isCur) h += `<div class="card"><h2>Итог: хватит ли денег</h2>${YB.balanceRows(YB.balance(ym, Plan.mirror(ym)))}</div>`;
   h += `<div class="card"><h2>План месяца</h2>
     ${line("💵 Доходы", sg(T.in))}${line("💳 Платежи (котёл, долги)", sg(-T.out))}${line("🍽 Жизнь", sg(-T.live))}${T.save ? line("🛡 В подушку", sg(-T.save)) : ""}
     ${line("🏦 Накопится с начала года (по плану)", fmt(Math.round(SH.reduce((s, n, k) => s + (ymOf(k) <= ym ? (YB.totals(ymOf(k)) || {}).save || 0 : 0), 0))))}
