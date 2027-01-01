@@ -117,6 +117,7 @@ function itemFact(b, it) {
 function blockSum(b) { let p = 0, f = 0; b.items.forEach(it => { p += num(it.plan); f += itemFact(b, it); }); return { p: r2(p), f: r2(f) }; }
 
 function totals(M) {
+  M = { blocks: YB.view(ym, M.blocks) };
   const t = { in: 0, inF: 0, out: 0, outF: 0, live: 0, liveF: 0, save: 0, saveF: 0 };
   M.blocks.forEach(b => { const s = blockSum(b); t[b.type] += s.p; t[b.type + "F"] += s.f; });
   t.left = r2(t.in - t.out - t.live - t.save);
@@ -175,7 +176,7 @@ function render() {
     ${dayRow(T, daysLeft, liveLeft)}
   </div>`;
   if (isCur) h += `<div class="card"><h2>Итог: хватит ли денег</h2>${YB.balanceRows(YB.balance(ym, AUTO))}</div>`;
-  M.blocks.forEach((b, bi) => {
+  YB.view(ym, M.blocks).forEach((b, bi) => {
     const s = blockSum(b), pct = s.p > 0 ? Math.min(100, Math.round(s.f / s.p * 100)) : 0;
     h += `<div class="card"><div class="bh" onclick="editBlock(${bi})"><div class="t">${esc(b.title)}<span class="tag">${esc(TYPES[b.type])}</span></div><b>${fmt(Math.round(s.f))} / ${fmt(Math.round(s.p))}</b></div>
       <div class="bar"><i class="${b.type !== "in" && s.f > s.p ? "rd" : ""}" style="width:${pct}%"></i></div>`;
@@ -184,7 +185,7 @@ function render() {
       const f = itemFact(b, it), linked = it.cat && b.type !== "in";
       h += `<div class="item${it.done || AUTO.has(it.id) ? " done" : ""}"><input type="checkbox" ${it.done || AUTO.has(it.id) ? "checked" : ""} ${!it.done && AUTO.has(it.id) ? "disabled" : ""} onchange="toggle(${bi},${ii},this.checked)" aria-label="Готово">
         <div class="tx" onclick="editItem(${bi},${ii})"><div class="nm">${esc(it.title)}</div>
-        <div class="mut">${linked ? "🔗 " + esc(it.cat.replace(/^[^A-Za-zА-Яа-яЁё0-9]+/, "")) + " · " : ""}${f > 0 ? "факт " + fmt(Math.round(f)) : "факта нет"}</div></div>
+        <div class="mut">${it.work ? it.work + " · " : ""}${linked ? "🔗 " + esc(it.cat.replace(/^[^A-Za-zА-Яа-яЁё0-9]+/, "")) + " · " : ""}${f > 0 ? "факт " + fmt(Math.round(f)) : "факта нет"}</div></div>
         <b class="${b.type !== "in" && f > num(it.plan) && num(it.plan) > 0 ? "r" : ""}">${fmt(Math.round(num(it.plan)))}</b></div>`;
     });
     if (b.items.length) h += `<div class="item"><div class="tx"><div class="nm">Итого</div><div class="mut">факт ${fmt(Math.round(s.f))}</div></div><b>${fmt(Math.round(s.p))}</b></div>`;

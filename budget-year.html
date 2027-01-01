@@ -110,7 +110,7 @@ function render() {
   } else {
     h += `<div class="card" style="text-align:center"><div class="mut">На жизнь в месяц (лимит)</div><div class="big g" style="font-size:36px">${fmt(Math.round(T.liveCap))}</div><div class="mut">≈ ${fmt(Math.round(T.liveCap / UI.date.daysIn(ym)))} лей в день</div></div>`;
   }
-  const d = own.blocks, tot = t => d.filter(b => b.type === t).reduce((s, b) => s + b.items.reduce((a, it) => a + (+it.plan || 0), 0), 0);
+  const d = YB.view(ym, own.blocks), tot = t => d.filter(b => b.type === t).reduce((s, b) => s + b.items.reduce((a, it) => a + (+it.plan || 0), 0), 0);
   if (isCur) h += `<div class="card"><h2>Итог: хватит ли денег</h2>${YB.balanceRows(YB.balance(ym, Plan.mirror(ym)))}</div>`;
   h += `<div class="card"><h2>План месяца</h2>
     ${line("💵 Доходы", sg(T.in))}${line("💳 Платежи (котёл, долги)", sg(-T.out))}${line("🍽 Жизнь", sg(-T.live))}${T.save ? line("🛡 В подушку", sg(-T.save)) : ""}
@@ -118,7 +118,7 @@ function render() {
     ${T.take ? line("💰 Из накоплений", "+" + fmt(Math.round(T.take)), "g") : ""}
     ${line("＝ Остаётся", sg(T.free), T.free < 0 ? "r" : "g", T.free < 0 ? YB.cushion(AppStorage.get("budget_own", {}), ym).bal > 0 ? "месяц в минус — можно взять из накоплений в конструкторе" : "месяц в минус, накоплений не хватает" : "")}</div>`;
   d.filter(b => b.type !== "save").forEach(b => {
-    h += `<div class="card"><h2>${esc(b.title)}</h2>${b.items.map(it => line(esc(it.title), fmt(Math.round(+it.plan || 0)), "", it.fx ? "платится отдельно, в дневной лимит не входит" : "", it.done)).join("")}<div class="row"><b>Итого</b><b>${fmt(Math.round(b.items.reduce((a, it) => a + (+it.plan || 0), 0)))}</b></div></div>`;
+    h += `<div class="card"><h2>${esc(b.title)}</h2>${b.items.map(it => line(esc(it.title), fmt(Math.round(+it.plan || 0)), "", it.work ? it.work : it.fx ? "платится отдельно, в дневной лимит не входит" : "", it.done)).join("")}<div class="row"><b>Итого</b><b>${fmt(Math.round(b.items.reduce((a, it) => a + (+it.plan || 0), 0)))}</b></div></div>`;
   });
   const all = AppStorage.get("budget_own", {}) || {}, md = own.model;
   if (md) h += `<div class="card"><h2>Итог месяца по модели</h2>${line("Долги на конец месяца", fmt(md.debt), "", "на 1 января " + fmt(md.debtStart))}${line("Деньги на конец месяца", fmt(md.cash))}</div>`;
