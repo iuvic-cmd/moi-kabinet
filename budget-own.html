@@ -132,6 +132,15 @@ function savedTotal(upTo) {
 }
 
 /* ---------- отрисовка ---------- */
+// «Можно тратить в день»: в текущем месяце годового бюджета то же число, что на «Сегодня» (по записанным расходам, без фикс. строк)
+function dayRow(T, daysLeft, liveLeft) {
+  const y = window.YB && ym === UI.date.month() ? YB.today(ym) : null;
+  if (!y && !(T.live > 0 && daysLeft > 0)) return "";
+  const v = y ? y.allow : Math.max(0, Math.floor(liveLeft / daysLeft));
+  const sub = y ? `потрачено ${fmt(Math.round(y.spent))} из ${fmt(Math.round(y.cap))} · дней ${y.left}` : `осталось ${fmt(Math.round(Math.max(0, liveLeft)))} на ${daysLeft} дн.`;
+  return `<div class="row"><div>Можно тратить в день<div class="mut">${sub}</div></div><b class="${(y ? y.monthLeft : liveLeft) < 0 ? "r" : "g"}" style="font-size:22px">${fmt(v)}</b></div>`;
+}
+
 function render() {
   $("ttl").textContent = ymTitle(ym);
   refreshSpent();
@@ -161,7 +170,7 @@ function render() {
     <div class="row"><span>🛡 Накопления</span><b>${fmt(Math.round(T.saveF))} из ${fmt(Math.round(T.save))}</b></div>
     <div class="row"><div>Накоплено с начала года<div class="mut">по плану ${fmt(Math.round(savedTotal(ym).p))}</div></div><b>${fmt(Math.round(savedTotal(ym).f))}</b></div>
     <div class="row"><div>В накоплениях по плану<div class="mut">было ${fmt(Math.round(C.bal + C.used - T.save))} + за этот месяц ${fmt(Math.round(T.save))}${C.used ? " − взято " + fmt(Math.round(C.used)) : ""}</div></div><b>${fmt(Math.round(C.bal))}</b></div>
-    ${T.live > 0 && daysLeft > 0 ? `<div class="row"><div>Можно тратить в день<div class="mut">осталось ${fmt(Math.round(Math.max(0, liveLeft)))} на ${daysLeft} дн.</div></div><b class="${liveLeft < 0 ? "r" : "g"}" style="font-size:22px">${liveLeft < 0 ? "0" : fmt(Math.floor(liveLeft / daysLeft))}</b></div>` : ""}
+    ${dayRow(T, daysLeft, liveLeft)}
   </div>`;
   M.blocks.forEach((b, bi) => {
     const s = blockSum(b), pct = s.p > 0 ? Math.min(100, Math.round(s.f / s.p * 100)) : 0;
