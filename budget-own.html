@@ -105,14 +105,14 @@ let DATA = load();
 const save = () => AppStorage.set("budget_own", DATA);
 const cur = () => DATA[ym] && Array.isArray(DATA[ym].blocks) ? DATA[ym] : null;
 
-let SPENT = {};
+let SPENT = {}, AUTO = new Set(); // AUTO — строки, оплаченные в других разделах
 const refreshSpent = () => { try { SPENT = Calc.spentTree(ym, true) || {}; } catch (e) { SPENT = {}; } };
 const catList = () => { try { const c = State.getCategories(); return (c && c.expense) || []; } catch (e) { return []; } };
 const sameCat = (a, b) => String(a).toLowerCase().replace(/[^a-zа-яё0-9]+/g, "") === String(b).toLowerCase().replace(/[^a-zа-яё0-9]+/g, "");
 function itemFact(b, it) {
   if (it.cat && b.type !== "in") { const k = Object.keys(SPENT).find(c => sameCat(c, it.cat)); return k ? SPENT[k].sum : 0; }
   if (it.fact !== "" && it.fact != null && !isNaN(+it.fact)) return +it.fact;
-  return it.done ? num(it.plan) : 0;
+  return it.done || AUTO.has(it.id) ? num(it.plan) : 0;
 }
 function blockSum(b) { let p = 0, f = 0; b.items.forEach(it => { p += num(it.plan); f += itemFact(b, it); }); return { p: r2(p), f: r2(f) }; }
 
@@ -145,6 +145,7 @@ function render() {
   $("ttl").textContent = ymTitle(ym);
   syncPaid();
   refreshSpent();
+  try { AUTO = Plan.mirror(ym); } catch (e) { console.error(e); AUTO = new Set(); }
   const M = cur();
   if (!M) {
     const prev = Object.keys(DATA).filter(k => k < ym && DATA[k] && DATA[k].blocks).sort().pop();
@@ -180,7 +181,7 @@ function render() {
     if (!b.items.length) h += `<div class="mut" style="padding:8px 0">Пока пусто.</div>`;
     b.items.forEach((it, ii) => {
       const f = itemFact(b, it), linked = it.cat && b.type !== "in";
-      h += `<div class="item${it.done ? " done" : ""}"><input type="checkbox" ${it.done ? "checked" : ""} onchange="toggle(${bi},${ii},this.checked)" aria-label="Готово">
+      h += `<div class="item${it.done || AUTO.has(it.id) ? " done" : ""}"><input type="checkbox" ${it.done || AUTO.has(it.id) ? "checked" : ""} ${!it.done && AUTO.has(it.id) ? "disabled" : ""} onchange="toggle(${bi},${ii},this.checked)" aria-label="Готово">
         <div class="tx" onclick="editItem(${bi},${ii})"><div class="nm">${esc(it.title)}</div>
         <div class="mut">${linked ? "🔗 " + esc(it.cat.replace(/^[^A-Za-zА-Яа-яЁё0-9]+/, "")) + " · " : ""}${f > 0 ? "факт " + fmt(Math.round(f)) : "факта нет"}</div></div>
         <b class="${b.type !== "in" && f > num(it.plan) && num(it.plan) > 0 ? "r" : ""}">${fmt(Math.round(num(it.plan)))}</b></div>`;

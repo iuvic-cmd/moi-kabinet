@@ -321,6 +321,8 @@
 <script src="js/domain/state.js"></script>
 <script src="js/domain/migrate.js"></script>
 <script>Schema.run();</script>
+<script src="js/domain/selectors.js"></script>
+<script src="js/domain/tariff.js"></script>
 <script src="js/domain/plan.js"></script>
 <script src="js/domain/dict.js"></script>
 <script>
@@ -360,6 +362,8 @@
   let showClosed = false;
   const openSecs = new Set(AppStorage.get("plan_open", []) || []);   // какие блоки раскрыты (по умолчанию все свёрнуты)
 
+  // план повторяет бюджет (текущий и будущие месяцы)
+  function mirrorBudget() { Object.keys(AppStorage.get("budget_own", {}) || {}).forEach(k => { try { Plan.mirror(k); } catch (e) { console.error(e); } }); }
   function persist() { plans[viewYm] = P; AppStorage.set("plans", plans); }
   function saveAll() { AppStorage.set("plans", plans); }
 
@@ -469,6 +473,7 @@
   // Галочка = оплачено на сумму плана
   function toggleDone(id, val) {
     const f = findTask(id); if (!f) return;
+    if (f.task.paid) { alert("Эта строка отмечена в бюджете. Отменить оплату можно только там."); render(); return; }
     f.task.done = !!val;
     snd(val ? "done" : "undo");
     persist(); render();
@@ -476,7 +481,7 @@
 
   // Отметить или снять сразу все задачи открытого месяца (расходы, доходы, фонды)
   function setAll(val) {
-    const list = P.sections.flatMap(s => s.tasks).filter(t => isDone(t) !== val);
+    const list = P.sections.flatMap(s => s.tasks).filter(t => !t.paid && isDone(t) !== val);
     if (!list.length) return;
     const q = val ? `Отметить все задачи (${list.length}) за ${monthLabel(viewYm)}? Доходы тоже станут полученными.`
                   : `Снять отметки (${list.length}) за ${monthLabel(viewYm)}?`;
@@ -797,12 +802,13 @@
   ["taskModal", "secModal", "setModal", "monthsModal", "createModal"].forEach(id =>
     $(id).addEventListener("click", e => { if (e.target.id === id) $(id).classList.remove("on"); }));
 
-  function refresh() { plans = loadAll(); if (ensureRollover()) saveAll(); render(); }
+  function refresh() { mirrorBudget(); plans = loadAll(); if (ensureRollover()) saveAll(); render(); }
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
   window.addEventListener("pageshow", e => { if (e.persisted) refresh(); });
 
   ensureRollover();
   saveAll();
+  mirrorBudget(); plans = loadAll();
   viewYm = curYm();
   const asked = location.hash.slice(1);   // plan.html#2028-01 открывает этот месяц
   if (/^\d{4}-\d{2}$/.test(asked) && plans[asked]) viewYm = asked;
