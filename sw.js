@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cabinet-v48';
+const CACHE_NAME = 'cabinet-v50';
 const ASSETS = [
   './',
   './index.html',
