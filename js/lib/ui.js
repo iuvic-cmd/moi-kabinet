@@ -53,7 +53,7 @@
             add(ds, n) { const d = new Date(ds + "T12:00:00"); d.setDate(d.getDate() + n); return UI.date.local(d); },
             // Дата из поля формы -> «ГГГГ-ММ-ДД ЧЧ:ММ» (время — текущее); для пустой и сегодняшней даты null
             stamp(d) {
-                if (!d || d === UI.date.local()) return null;
+                if (typeof d !== "string" || !d || d === UI.date.local()) return null;
                 const n = new Date(), p = v => String(v).padStart(2, "0");
                 return d + " " + p(n.getHours()) + ":" + p(n.getMinutes());
             },
