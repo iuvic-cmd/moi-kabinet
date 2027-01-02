@@ -255,7 +255,7 @@ test("v4: мёртвые ключи удаляются, бюджет после 
     ["traty", "dohody", "debts", "goals", "byudzhety", "budget_cfg"].forEach(k => assert.ok(!AS.has(k), k));
     assert.strictEqual(AS.get("budgets_m")["2027-01"].limits["Кафе"], 300);
     assert.ok(AS.has("backup_budget_pre_v3"));
-    assert.strictEqual(AS.get("schema"), 8);
+    assert.strictEqual(AS.get("schema"), 9);
 });
 
 test("v8: категории под «Траты на жизнь» добавляются один раз и не возвращаются после удаления", () => {
