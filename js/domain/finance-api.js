@@ -8,9 +8,10 @@
     const pad = n => String(n).padStart(2, "0");
     // date: null | "ГГГГ-ММ-ДД" | "ГГГГ-ММ-ДД ЧЧ:ММ"
     const stamp = date => {
-        if (date && String(date).length > 10) return String(date);
+        const ok = typeof date === "string" && /^\d{4}-\d{2}-\d{2}/.test(date);   // чужой формат не должен попасть в журнал
+        if (ok && date.length > 10) return date;
         const d = new Date();
-        return (date || UI.date.local()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+        return (ok ? date : UI.date.local()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
     };
     const nextId = ops => ops.reduce((m, o) => Math.max(m, +o.id || 0), 0) + 1;   // без spread: не переполняет стек на большом журнале
     const walletCur = w => (AppStorage.get("valyuty", {}) || {})[w] || "MDL";

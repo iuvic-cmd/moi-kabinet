@@ -46,7 +46,8 @@
         if (!ds.length) { res.per = []; return res; }
 
         const baseBudget = strategy === "min" ? mins : Math.max(+opt.budget || 0, 0);
-        res.short = strategy !== "min" && baseBudget + EPS < mins; // бюджет не покрывает минимальные платежи
+        res.short = res.shortBase = strategy !== "min" && baseBudget + EPS < mins; // бюджет не покрывает минимальные платежи
+        res.shortMonths = 0;
         let m = 0, prevPaid = 0, prevInt = 0;
         while (m < maxM) {
             m++;
@@ -55,7 +56,7 @@
             ds.forEach(d => { if (d.b > EPS) { const i = r2((d.ib != null ? d.ib : d.b) * d.mr); d.b = r2(d.b + i); d.interest = r2(d.interest + i); res.totalInterest = r2(res.totalInterest + i); } });
             // 2) минимальные платежи
             const bm = strategy !== "min" && opt.budgets && opt.budgets[m - 1] != null && opt.budgets[m - 1] !== "" ? Math.max(+opt.budgets[m - 1] || 0, 0) : baseBudget;
-            if (strategy !== "min" && bm + EPS < mins) res.short = true;
+            if (strategy !== "min" && bm + EPS < mins) { res.short = true; if (bm !== baseBudget) res.shortMonths++; }
             let avail = bm + (m === 1 && strategy !== "min" ? Math.max(+opt.lump || 0, 0) : 0);
             ds.forEach(d => {
                 if (d.b <= EPS) return;

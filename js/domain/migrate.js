@@ -4,7 +4,7 @@
  * Перед каждой миграцией делается резервная копия затрагиваемых ключей.
  */
 (function (global) {
-    const VERSION = 8;
+    const VERSION = 9;
     const maxId = ops => Math.max(0, ...ops.map(o => +o.id || 0));
 
     const MIGRATIONS = {
@@ -210,6 +210,47 @@ MIGRATIONS[8] = function () {
         AppStorage.set("categories", c);
     }
     AppStorage.set("cats_life_v8", true);
+};
+
+// v9: (1) даты операций, записанные из конструктора бюджета в чужом формате, восстанавливаются по времени создания;
+// (2) раздел «Рассрочки» приложением больше не читается — переносим их в кредиты под 0 %, чтобы долг не терялся;
+// (3) убираем застывший автотекст «По «Бюджету». Остаток…» из цели месяца.
+MIGRATIONS[9] = function () {
+    const ops = State.getOps(), p2 = n => String(n).padStart(2, "0");
+    const bad = ops.filter(o => o && o.created && !/^\d{4}-\d{2}-\d{2}/.test(String(o.data || o.date || "")) && !isNaN(new Date(o.created)));
+    if (bad.length) {
+        AppStorage.set("backup_ops_pre_v9", ops);
+        bad.forEach(o => { const d = new Date(o.created); o.data = UI.date.local(d) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes()); });
+        State.setOps(ops);
+    }
+    const rs = AppStorage.get("rassrochki", []);
+    const plans = AppStorage.get("plans", null), dict = AppStorage.get("budget_dict", null);
+    const names = {};   // название рассрочки -> название кредита
+    if (Array.isArray(rs) && rs.some(r => r && +r.ostatok > 0)) {
+        AppStorage.set("backup_rassrochki_pre_v9", rs);
+        const ks = AppStorage.get("kredity", []) || [];
+        let id = Math.max(0, ...ks.map(k => +k.id || 0));
+        rs.filter(r => r && +r.ostatok > 0).forEach(r => {
+            const nazvanie = "Рассрочка " + r.nazvanie;
+            names[r.nazvanie] = nazvanie;
+            if (!ks.some(k => k.nazvanie === nazvanie))
+                ks.push({ id: ++id, nazvanie, vid: "Рассрочка", summa: +r.summa || +r.ostatok, ostatok: +r.ostatok, plat: +r.plat || +r.ostatok, stavka: 0, den: +r.den || 0, koshel: r.koshel || "", posl: r.posl || "" });
+        });
+        AppStorage.set("kredity", ks);
+        AppStorage.set("rassrochki", rs.filter(r => !(r && +r.ostatok > 0)));
+    }
+    const relink = x => (x && Array.isArray(x.link) ? x.link : []).reduce((ch, l) => {
+        if (l && l.k === "installment" && names[l.n]) { l.k = "credit"; l.n = names[l.n]; return true; }
+        return ch;
+    }, false);
+    let pch = false;
+    Object.values(plans || {}).forEach(p => {
+        if (!p) return;
+        if (/^По «Бюджету»\. Остаток за месяц:\s*[-−]?[\d\s.,]+$/.test(String(p.goal || "").trim())) { p.goal = ""; pch = true; }
+        (p.sections || []).forEach(s => (s.tasks || []).forEach(t => { if (relink(t)) pch = true; }));
+    });
+    if (pch) AppStorage.set("plans", plans);
+    if (Array.isArray(dict) && dict.filter(relink).length) AppStorage.set("budget_dict", dict);
 };
 
     global.Schema = {

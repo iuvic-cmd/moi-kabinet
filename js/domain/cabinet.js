@@ -65,7 +65,10 @@
             const ws = State.getWallets();
             const liquid = sum(Object.keys(ws).filter(w => this.accMeta(w).type !== "Сберегательный счёт"), w => this.toMdl(ws[w], this.walletCur(w)));
             const ym = today().slice(0, 7), end = ym + "-" + String(UI.date.daysIn(ym)).padStart(2, "0");
-            const due = sum(this.events(62).filter(e => e.pay && e.date <= end), e => e.amount);
+            const ev = this.events(62).filter(e => e.pay && e.date <= end);
+            // Есть бюджет месяца — «не оплачено» то же, что в «Бюджете», плюс коммуналка и свои обязательства
+            const B = global.YB && YB.isYb(ym) ? YB.balance(ym) : null;
+            const due = B ? r2(B.unpaid + sum(ev.filter(e => e.link === "#utility" || e.link === "#oblig"), e => e.amount)) : sum(ev, e => e.amount);
             return { liquid, due, free: r2(liquid - due) };
         },
         snapshotWorth() {

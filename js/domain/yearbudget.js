@@ -101,12 +101,21 @@
     auto = auto || new Set();
     const r2 = v => Math.round(v * 100) / 100, n = v => +v || 0;
     const spent = Calc.spentTree(ym, true) || {}, key = s => String(s).toLowerCase().replace(/[^a-zа-яё0-9]+/g, "");
+    // Частичные платежи по долгу / кредиту / карте: берём из привязки той же строки в плане месяца
+    const paid = {}, P = (AppStorage.get("plans", {}) || {})[ym];
+    if (P && g.Plan) {
+      const V = Plan.budgetView(P, Calc.spentTree(ym, true) || {}, Calc.instSpent(ym));
+      P.sections.forEach(s => s.tasks.forEach(t => {
+        const r = t.bid && V.pay.find(x => x.id === t.id);
+        if (r && r.links.some(l => l.k)) paid[t.bid] = r.spent;
+      }));
+    }
     const due = [], lifeList = [], otherList = []; let living = 0, other = 0, salary = 0, fromWork = "";
     view(ym, d.blocks).forEach(b => b.items.forEach(it => {
       if (it.work) fromWork = it.work;
       if (b.type === "save" || it.done || auto.has(it.id)) return;
       const k = it.cat && b.type !== "in" && Object.keys(spent).find(c => key(c) === key(it.cat));
-      const rest = r2(Math.max(0, n(it.plan) - (k ? n(spent[k].sum) : n(it.fact))));
+      const rest = r2(Math.max(0, n(it.plan) - Math.max(k ? n(spent[k].sum) : n(it.fact), b.type === "out" ? n(paid[it.id]) : 0)));
       if (!rest) return;
       if (it.work) salary = r2(salary + rest);
       else if (b.type === "in") { other += rest; otherList.push({ title: it.title, sum: rest }); }

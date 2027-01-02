@@ -270,6 +270,11 @@
             const p = num(it.plan);
             if (p <= 0) return;
             if (type === "out" && myShare && /взнос.*кот[её]л/i.test(it.title)) { myShare.plan = p; count++; return; }
+            // долг в котёл — это мой взнос в фонд, а не второй платёж рядом с ним
+            if (type === "out" && /долг.*кот[её]л/i.test(it.title)) {
+                const due = kept.filter(isFundSec).flatMap(s => s.tasks).find(t => taskKind(t) === "in" && t.who !== "other" && /долг|задолж/i.test(t.title));
+                if (due) { due.plan = p; if (it.done) due.done = true; count++; return; }
+            }
             const old = pool.find(t => !used.has(t) && canon(t.title) === canon(it.title));
             if (old) used.add(old);
             const t = Object.assign({ id: newId(), note: "", src: "manual" }, old, { title: it.title, plan: p, done: !!(it.done || (old && old.done && !old.paid)) });
@@ -288,8 +293,12 @@
         }));
         if (num(M.take) > 0) add("in", "Доходы", { title: "Из накоплений", plan: M.take });
         const removed = [];
+        const hasSalary = M.blocks.some(b => b.type === "in" && (b.items || []).some(it => /зарплат/i.test(it.title) && num(it.plan) > 0));
         mine.forEach(s => {
-            const rest = s.tasks.filter(t => !used.has(t)), paid = rest.filter(isDone);
+            // старые ручные строки зарплаты задваивают строку из бюджета
+            const dup = t => hasSalary && isIncSec(s) && !t.bid && !isDone(t) && /^\s*зарплат/i.test(t.title);
+            s.tasks.filter(t => !used.has(t) && dup(t)).forEach(t => removed.push(t.title));
+            const rest = s.tasks.filter(t => !used.has(t) && !dup(t)), paid = rest.filter(isDone);
             // при автообновлении ручные задачи плана не трогаем: уходят только строки, удалённые в бюджете
             const auto = !!(inst && inst.auto), stay = auto ? rest.filter(t => !t.bid || (isDone(t) && !t.paid)) : paid;
             rest.filter(t => !stay.includes(t) && !isDone(t)).forEach(t => removed.push(t.title));
@@ -312,7 +321,8 @@
         const before = JSON.stringify(plans[ym]);
         let n = 0;
         const id = () => "b" + Date.now().toString(36) + (n++) + Math.random().toString(36).slice(2, 6);
-        const P = fromBudget(M, plans[ym], id, { card: names("kartki"), credit: names("kredity"), debt, dict: typeof Dict !== "undefined" ? Dict.list() : [], auto: true }).plan;
+        const src = typeof YB !== "undefined" ? { blocks: YB.view(ym, M.blocks), take: M.take } : M;   // зарплата — из «Учёта»
+        const P = fromBudget(src, plans[ym], id, { card: names("kartki"), credit: names("kredity"), debt, dict: typeof Dict !== "undefined" ? Dict.list() : [], auto: true }).plan;
         const V = budgetView(P, Calc.spentTree(ym, true) || {}, Calc.instSpent ? Calc.instSpent(ym) : []);
         const rows = V.living.concat(V.pay);
         P.sections.forEach(s => s.tasks.forEach(t => {
