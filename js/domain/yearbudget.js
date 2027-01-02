@@ -61,6 +61,17 @@
     [/парковк|мойк/, /скутер.*(мойка|парковка)/], [/мопед.*(то|расход)/, /скутер:/], [/личн|обед|кофе|стрижк/, /обед|кофе|кафе|стрижк|карманн/],
     [/транспорт/, /транспорт/], [/питом/, /питом/], [/хими|дом/, /хими|жиль/], [/здоров/, /здоров/], [/родн/, /мэмика|родн/]
   ];
+  const PRAISE = ["Так держать, кошелёк дышит 😌", "Молодец! Бюджет тобой гордится 👏", "Вот это дисциплина. Хоть в учебник 📘", "Экономия — твой талант 💪"];
+  const SCOLD = ["Эй! Мы же договорились 😠", "Ну и куда это годится? 🤨", "Кошелёк плачет, а ты где-то гуляешь 😤", "Бюджет — не рекомендация, а закон! 👮"];
+  // Реакция на лимиты: ругает за перебор по строке, предупреждает, когда строка почти кончилась, иначе хвалит
+  function mood(list, over, day) {
+    const f = v => UI.fmt(Math.round(v)), k = (+day.slice(8, 10) + list.length) % 4;
+    if (over.length) return { lvl: "bad", msg: SCOLD[k] + " Перебор: " + over.map(r => r.title + " на " + f(-r.left)).join(", ") + "." };
+    // строка, потраченная ровно в ноль разовым платежом в прошлые дни, каждый день не напоминает
+    const near = list.filter(r => r.plan > 0 && r.spent >= r.plan * 0.8 && (r.left > 0 || r.today > 0));
+    if (near.length) return { lvl: "warn", msg: "⚠️ Притормози: " + near.map(r => r.title + " — осталось " + f(r.left)).join(", ") + "." };
+    return { lvl: "good", msg: PRAISE[k] };
+  }
   // Лимиты месяца по строкам «жизни»: сколько заложено, потрачено и осталось.
   // Строки с галочкой «платится отдельно» (fx) и обязательные категории сюда не входят.
   function limits(ym, day) {
@@ -92,8 +103,8 @@
     const r2 = v => Math.round(v * 100) / 100;
     const list = rows.concat(other).filter(r => r.plan > 0 || r.spent > 0)
       .map(r => ({ title: r.title, plan: r2(r.plan), spent: r2(r.spent), today: r2(r.today), left: r2(r.plan - r.spent) }));
-    const sum = k => r2(list.reduce((a, r) => a + r[k], 0));
-    return { list, cap: sum("plan"), spent: sum("spent"), today: sum("today"), left: sum("left"), over: list.filter(r => r.left < -0.005) };
+    const sum = k => r2(list.reduce((a, r) => a + r[k], 0)), over = list.filter(r => r.left < -0.005);
+    return { list, cap: sum("plan"), spent: sum("spent"), today: sum("today"), left: sum("left"), over, ...mood(list, over, day) };
   }
   // Карточка лимитов — одна и та же на «Сегодня» и в «Бюджете»
   function limitsRows(L) {
@@ -105,7 +116,8 @@
         <div style="height:5px;border-radius:3px;background:var(--border);overflow:hidden;margin:4px 0"><div style="height:100%;width:${pct}%;background:${col}"></div></div>
         <div style="color:var(--text-dim);font-size:12px">потрачено ${f(r.spent)} из ${f(r.plan)}${r.today ? " · сегодня " + f(r.today) : ""}</div></div>`;
     }).join("");
-    return rows + `<div style="padding-top:8px;border-top:1px solid var(--border);font-size:13px;color:var(--text-dim)">Всего потрачено ${f(L.spent)} из ${f(L.cap)} · сегодня ${f(L.today)}</div>`;
+    const mc = L.lvl === "bad" ? "var(--red)" : L.lvl === "warn" ? "var(--orange)" : "var(--green)";
+    return `<div style="padding:9px 12px;margin:0 0 8px;border-radius:12px;background:var(--bg);border:1px solid ${mc};font-size:14px;line-height:1.4">${UI.esc(L.msg)}</div>` + rows + `<div style="padding-top:8px;border-top:1px solid var(--border);font-size:13px;color:var(--text-dim)">Всего потрачено ${f(L.spent)} из ${f(L.cap)} · сегодня ${f(L.today)}</div>`;
   }
   // ЕДИНОЕ ПРАВИЛО для всех экранов: ещё придёт − ещё не оплачено − ещё на жизнь = останется / не хватает.
   // Строка считается по остатку (план − факт), с галочкой — 0. Зарплата — не сумма из бюджета, а то,
