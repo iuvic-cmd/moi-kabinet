@@ -133,13 +133,13 @@ function savedTotal(upTo) {
 }
 
 /* ---------- отрисовка ---------- */
-// «Можно тратить в день»: в текущем месяце годового бюджета то же число, что на «Сегодня» (по записанным расходам, без фикс. строк)
+// «Осталось на жизнь»: в текущем месяце годового бюджета то же, что в лимитах на «Сегодня»
 function dayRow(T, daysLeft, liveLeft) {
-  const y = window.YB && ym === UI.date.month() ? YB.today(ym) : null;
-  if (!y && !(T.live > 0 && daysLeft > 0)) return "";
-  const v = y ? y.allow : Math.max(0, Math.floor(liveLeft / daysLeft));
-  const sub = y ? `потрачено ${fmt(Math.round(y.spent))} из ${fmt(Math.round(y.cap))} · дней ${y.left}` : `осталось ${fmt(Math.round(Math.max(0, liveLeft)))} на ${daysLeft} дн.`;
-  return `<div class="row"><div>Можно тратить в день<div class="mut">${sub}</div></div><b class="${(y ? y.monthLeft : liveLeft) < 0 ? "r" : "g"}" style="font-size:22px">${fmt(v)}</b></div>`;
+  const L = window.YB && ym === UI.date.month() ? YB.limits(ym) : null;
+  if (!L && !(T.live > 0 && daysLeft > 0)) return "";
+  const v = L ? L.left : liveLeft;
+  const sub = L ? `потрачено ${fmt(Math.round(L.spent))} из ${fmt(Math.round(L.cap))}${L.over.length ? " · перебор: " + L.over.map(r => esc(r.title)).join(", ") : ""}` : `на ${daysLeft} дн.`;
+  return `<div class="row"><div>Осталось на жизнь<div class="mut">${sub}</div></div><b class="${v < 0 ? "r" : "g"}" style="font-size:22px">${fmt(Math.round(v))}</b></div>`;
 }
 
 function render() {
