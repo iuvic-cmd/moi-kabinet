@@ -280,21 +280,14 @@ function render() {
     ? pay.map(p => row(p.link, `${p.icon} ${esc(p.title)}`, p.date ? (p.late ? "⚠️ срок был " : "до ") + UI.date.ru(p.date) : p.den ? (p.late ? "⚠️ срок был " + p.den + "-го" : "до " + p.den + "-го") : "", fmt(p.sum) + " лей")).join("")
     : meterRow ? "" : `<div class="empty">Ничего срочного ✅</div>`);
 
-  // 3a. Годовой бюджет: сколько можно потратить сегодня (и ругань, если не слушаюсь)
+  // 3a. Годовой бюджет: лимиты по строкам «жизни»
   const cy = $("cYB");
   cy.style.display = "none";
   try {
-    const y = YB.today(ym, ds);
-    if (y) {
-      const col = y.lvl === "bad" ? "var(--red)" : y.lvl === "warn" ? "var(--orange)" : "var(--green)";
-      const pct = y.cap > 0 ? Math.min(100, Math.round(y.spent / y.cap * 100)) : 0;
+    const L = YB.limits(ym, ds);
+    if (L) {
       cy.style.display = "";
-      cy.innerHTML = `<h2>Сегодня можно потратить <a href="budget-year.html">Бюджет →</a></h2>
-        <div style="text-align:center;padding:2px 0 8px"><div style="font-size:44px;font-weight:800;color:${col}">${fmt(y.allow)}<span style="font-size:16px;font-weight:600"> лей</span></div>
-        <div style="color:var(--text-dim);font-size:13px">потрачено сегодня ${fmt(Math.round(y.spentToday))} · ${y.spentToday > y.allow ? "перебор " + fmt(Math.round(y.spentToday - y.allow)) : "осталось " + fmt(Math.round(y.rest))}</div></div>
-        <div style="height:8px;border-radius:4px;background:var(--border);overflow:hidden"><div style="height:100%;width:${pct}%;background:${col}"></div></div>
-        <div style="color:var(--text-dim);font-size:12px;margin:4px 0 8px">месяц: ${fmt(Math.round(y.spent))} из ${fmt(Math.round(y.cap))} · дней осталось ${y.left}</div>
-        <div style="padding:9px 12px;border-radius:12px;background:var(--bg);border:1px solid ${col};font-size:14px;line-height:1.4">${esc(y.msg)}</div>`;
+      cy.innerHTML = `<h2>Лимиты на месяц <a href="budget-year.html">Бюджет →</a></h2>` + YB.limitsRows(L);
     }
     const B = Calc.budget(ym);
     const lim = B.exists ? B.cats.map(c => row("fin.html", esc(c.name),
