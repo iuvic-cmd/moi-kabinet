@@ -37,6 +37,7 @@ label{font-size:13px;color:var(--text-dim);display:block;margin-top:6px}
 .err{color:var(--red);font-size:14px;min-height:20px}
 .bar{height:8px;background:var(--border);border-radius:4px;overflow:hidden;margin:4px 0 10px}.bar i{display:block;height:100%;background:var(--green)}
 .card>.bt:last-child{margin-bottom:0}
+.debt+.debt{border-top:1px solid var(--border);padding-top:4px}.debt>.row{border-top:0}.debt>.bt.dh{font-size:13px;padding:8px;margin:0 0 8px}
 </style></head><body>
 <div class="container" id="app"></div>
 <button class="fab" onclick="sheet('Трата')">＋</button>
@@ -110,7 +111,7 @@ function save(){
   BASE=c;
 }
 
-let tab="home",q="",lim=40,RP="m",MF=null,MM=[],hw="",hp="all",hq="";
+let tab="home",q="",lim=40,RP="m",MF=null,MM=[],hw="",hp="all",hq="",hd=0;
 const $=id=>document.getElementById(id);
 const esc=UI.esc;
 const SY={MDL:"лей",USD:"$",EUR:"€",RON:"RON",UAH:"грн",RUB:"₽",GBP:"£",CHF:"CHF"};
@@ -223,7 +224,7 @@ function editOp(id){const z=ops().find(x=>x.id===id),L=z.tip==="Трата"?S.ka
 
 /* ---- навигация ---- */
 function innerNav(){
-  const sub=["bud","debt","cred","cards","rep","goal","reg","asset","cat","wal","whist"];
+  const sub=["bud","debt","cred","cards","rep","goal","reg","asset","cat","wal","whist","dhist"];
   const on=sub.includes(tab)?"sect":tab==="hist"?"home":tab;
   const T=[["home","🏠 Главная"],["sect","🗂 Разделы"]];
   return `<div class="inner-nav">${T.map(([k,l])=>`<button class="${on===k?"on":""}" onclick="go('${k}')">${l}</button>`).join("")}</div>`}
@@ -329,7 +330,18 @@ function sect(){
 function bud(){return innerNav()+back("Бюджет")+`<div class="card"><div class="mut">Бюджет — отдельная вкладка: лимиты по категориям, дневной остаток и платежи месяца.</div><button class="bt pri" style="margin-top:8px" onclick="location.href='budget-year.html'">💰 Открыть бюджет</button></div>`}
 
 /* ---- долги ---- */
-function debt(){const o=S.dolgi.filter(d=>d.ostatok>0);return innerNav()+back("Долги")+`<div class="card">${o.map(d=>`<div class="row" onclick="payD(${d.id})"><div>${d.napr==="Я должен"?"🔴":"🟢"} ${esc(d.kto)}<div class="mut">${esc(d.napr)} · ${esc((d.data||"").slice(0,10))}${d.zametka?" · "+esc(d.zametka):""}</div></div><b>${fmt(d.ostatok)} ${esc(ds(d))}</b></div>`).join("")||'<div class="mut">Открытых долгов нет</div>'}</div><div class="mut">Нажми на долг, чтобы погасить.</div><button class="bt pri" onclick="newD()">Новый долг</button>`}
+const dRow=d=>`<div class="debt"><div class="row" onclick="${d.ostatok>0?`payD(${d.id})`:`openDH(${d.id})`}"><div>${d.ostatok>0?(d.napr==="Я должен"?"🔴":"🟢"):"✅"} ${esc(d.kto)}<div class="mut">${esc(d.napr)} · ${esc((d.data||"").slice(0,10))}${d.zametka?" · "+esc(d.zametka):""}</div></div><b>${fmt(d.ostatok>0?d.ostatok:d.summa)} ${esc(ds(d))}</b></div><button class="bt dh" onclick="openDH(${d.id})">📜 История</button></div>`;
+function debt(){const o=S.dolgi.filter(d=>d.ostatok>0),z=S.dolgi.filter(d=>!(d.ostatok>0));return innerNav()+back("Долги")+`<div class="card">${o.map(dRow).join("")||'<div class="mut">Открытых долгов нет</div>'}</div><div class="mut">Нажми на долг, чтобы погасить.</div><button class="bt pri" onclick="newD()">Новый долг</button>${z.length?`<details class="card"><summary style="cursor:pointer;font-weight:700;min-height:28px">✅ Закрытые долги (${z.length})</summary>${z.map(dRow).join("")}</details>`:""}`}
+function openDH(id){hd=id;go("dhist")}
+// История одного долга: только операции с его номером (did), даже если у человека несколько долгов.
+function dhist(){const d=S.dolgi.find(x=>x.id===hd);if(!d)return debt();
+  const l=ops().filter(z=>z.tip==="Долг"&&z.did===d.id).sort((a,b)=>String(b.data).localeCompare(String(a.data))||b.id-a.id);
+  const pay=z=>z.napr==="вернул я"||z.napr==="вернули мне",paid=r2(d.summa-d.ostatok),old=r2(paid-l.filter(pay).reduce((s,z)=>s+(+z.summa||0),0)),sm=v=>`${fmt(v)} ${esc(ds(d))}`;
+  const line=(t,m,v,click)=>`<div class="row"${click?` onclick="${click}"`:""}><div>${t}<div class="mut">${m}</div></div><b>${v}</b></div>`;
+  let h=l.map(z=>line(pay(z)?"💸 Погашение":"🤝 "+(z.napr==="взял"?"Взял в долг":"Дал в долг"),`${esc((z.data||"").slice(0,16))} · ${esc(z.koshel||"")}${z.zametka?" · "+esc(z.zametka):""}`,sm(z.summa),`opMenu(${z.id})`)).join("");
+  if(old>0.005)h+=line("💸 Погашено раньше","нет записи в операциях",sm(old));
+  if(!l.some(z=>!pay(z)))h+=line("🤝 Начало долга",esc((d.data||"").slice(0,10))+(d.zametka?" · "+esc(d.zametka):""),sm(d.summa));
+  return innerNav()+back("История: "+esc(d.kto),"debt")+`<div class="card">${line("Сумма долга",esc(d.napr),sm(d.summa))}${line("Погашено","",sm(paid))}${line("Остаток","",sm(d.ostatok))}</div><div class="card">${h}</div>`}
 function newD(){const NEWP="➕ Новый человек…",people=[...new Set(S.dolgi.map(d=>d.kto))];
   mini("Новый долг",[["t","Тип",["Я взял в долг","Я дал в долг"]],["k","Кто",people.concat(NEWP)],["kn","Имя нового человека"],["w","Кошелёк",W()],["s","Сумма",null,"",1],["n","Заметка"]],v=>{
     let kk=v.k;
@@ -505,7 +517,7 @@ function cardMenu(id){const c=S.kartki.find(x=>x.id===id);
 
 /* ---- рендер ---- */
 function render(keep){
-  const map={home,hist,wal,whist,sect,bud,debt,rep,cred,goal,asset,cat,reg,cards};
+  const map={home,hist,wal,whist,sect,bud,debt,dhist,rep,cred,goal,asset,cat,reg,cards};
   const f=keep&&document.activeElement&&document.activeElement.tagName==="INPUT";
   $("app").innerHTML=(map[tab]||home)();
   if(f){const i=$("app").querySelector("input");if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}}
