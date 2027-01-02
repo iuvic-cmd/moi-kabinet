@@ -235,7 +235,7 @@ function toggle(bi, ii, on) {
     { id: "s", label: "Сколько заплатили, лей", num: true, value: it.plan || "" },
     { id: "w", label: "Из какого кошелька", value: wallets[0] && wallets[0].v, options: wallets }
   ], v => {
-    const id = FinanceAPI.spend({ date: UI.date.stamp(new Date()), wallet: v.w, amount: num(v.s), category: it.cat || "📦 Прочее", note: it.title, addCategory: true, pm: ym });
+    const id = FinanceAPI.spend({ wallet: v.w, amount: num(v.s), category: it.cat || "📦 Прочее", note: it.title, addCategory: true, pm: ym });
     const ops = State.getOps(), z = ops.find(o => String(o.id) === String(id));
     z.yb = it.id; State.setOps(ops); // плановая оплата: уменьшает котёл, но не считается перебором за сегодня
     it.done = true; it.fact = num(v.s); it.op = id;
@@ -262,7 +262,7 @@ function toPlan() {
   const plans = AppStorage.get("plans", {}) || {}, had = plans[ym];
   const names = key => (AppStorage.get(key, []) || []).map(x => x.nazvanie).filter(Boolean);
   const debts = [...new Set((AppStorage.get("dolgi", []) || []).map(d => d.kto).filter(Boolean))];
-  const r = Plan.fromBudget(cur(), had || Plan.buildMonth(plans, ym, false, uid), uid, { card: names("kartki"), credit: names("kredity"), debt: debts, dict: Dict.list() });
+  const r = Plan.fromBudget({ blocks: YB.view(ym, cur().blocks), take: cur().take }, had || Plan.buildMonth(plans, ym, false, uid), uid, { card: names("kartki"), credit: names("kredity"), debt: debts, dict: Dict.list() });
   if (!r.count) { alert("Переносить нечего: в месяце нет строк с суммой."); return; }
   const gone = had && r.removed.length ? "\n\nИз плана уберутся неоплаченные строки, которых нет в конструкторе:\n• " + r.removed.join("\n• ") : "";
   if (!confirm("Перенести " + r.count + " строк в план на " + ymTitle(ym) + "?" + gone)) return;

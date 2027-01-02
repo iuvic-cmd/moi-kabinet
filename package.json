@@ -4,7 +4,7 @@
   "private": true,
   "description": "Учёт курьера — личное PWA: смены, зарплата, финансы, скутер, план (без зависимостей)",
   "scripts": {
-    "test": "node tests/run.js && node tests/cabinet.js && node tests/safety.js",
+    "test": "node tests/run.js && node tests/cabinet.js && node tests/safety.js && node tests/audit.js",
     "serve": "python3 -m http.server 8000"
   },
   "engines": { "node": ">=18" }

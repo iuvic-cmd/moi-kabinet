@@ -253,7 +253,7 @@ svg.chart{width:100%;height:auto;display:block}
     if (!active.length) {
       h += `<div class="warn">Все долги отключены. Включите хотя бы один.</div>`;
     } else if (plan.short) {
-      h += `<div class="bad">⚠ ${fmt(budget)} лей меньше суммы минимальных платежей (${fmt(mins)}). Расчёт ведётся с минимальными платежами.</div>`;
+      h += `<div class="bad">⚠ ${plan.shortBase ? fmt(budget) + " лей меньше" : "В " + plan.shortMonths + " мес. вписанная сумма меньше"} суммы минимальных платежей (${fmt(mins)}). Расчёт ведётся с минимальными платежами.</div>`;
     }
     if (active.length) {
 
