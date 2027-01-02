@@ -54,10 +54,30 @@
     t.free = t.in - t.out - t.live - t.save + t.take;
     return t;
   }
-  // траты месяца «на жизнь» (без фиксированных платежей) и за конкретный день
-  function spentOps(ym, day) {
+  // Какие категории трат относятся к строке «жизни»: по названию строки и категории.
+  // Порядок важен: «Бензин Scenic» не должен попасть в бензин мопеда. «Категория» в конструкторе главнее.
+  const LINES = [
+    [/продукт/, /продукт/], [/scenic|сч[её]?ник/, /scenic|сч[её]?ник/], [/бензин мопед/, /топливо|^🏍️?скутер$/],
+    [/парковк|мойк/, /скутер.*(мойка|парковка)/], [/мопед.*(то|расход)/, /скутер:/], [/личн|обед|кофе|стрижк/, /обед|кофе|кафе|стрижк|карманн/],
+    [/транспорт/, /транспорт/], [/питом/, /питом/], [/хими|дом/, /хими|жиль/], [/здоров/, /здоров/], [/родн/, /мэмика|родн/]
+  ];
+  // Лимиты месяца по строкам «жизни»: сколько заложено, потрачено и осталось.
+  // Строки с галочкой «платится отдельно» (fx) и обязательные категории сюда не входят.
+  function limits(ym, day) {
+    ym = ym || UI.date.month(); day = day || UI.date.local();
+    if (!isYb(ym)) return null;
+    const items = view(ym, load()[ym].blocks).filter(b => b.type === "live").flatMap(b => b.items).filter(it => !it.fx);
+    const rows = items.map(it => ({ it, title: it.title, plan: +it.plan || 0, spent: 0, today: 0 }));
+    const other = { title: "Вне строк", plan: 0, spent: 0, today: 0 };
+    const key = s => String(s || "").toLowerCase().replace(/[^a-zа-яё0-9]+/g, "");
+    const find = o => {
+      const linked = rows.find(r => (r.it.op != null && r.it.op === o.id) || (r.it.cat && key(r.it.cat) === key(o.kat)));
+      if (linked) return linked;
+      const kat = String(o.kat).toLowerCase();
+      for (const [title, cat] of LINES) if (cat.test(kat)) { const r = rows.find(x => title.test(x.title.toLowerCase())); if (r) return r; }
+      return other;
+    };
     const fixed = new Set(State.getFixedCats()), sys = ["💳 Проценты по кредиткам", "🏛 Проценты по кредитам", "🥇 Проценты по ломбарду"];
-    let tot = 0, today = 0;
     (State.getOps() || []).forEach(o => {
       if (!o || typeof o !== "object") return;
       let a = 0;
@@ -67,30 +87,25 @@
       const ds = String(o.data || o.date || "").trim().replace(/^(\d{1,2})\.(\d{1,2})\.(\d{4}).*/, (_, d, m, y) => y + "-" + m.padStart(2, "0") + "-" + d.padStart(2, "0")).slice(0, 10);
       const bm = /^\d{4}-\d{2}$/.test(o.pm || "") ? o.pm : ds.slice(0, 7);
       if (bm !== ym || !o.kat || sys.includes(o.kat) || fixed.has(o.kat)) return;
-      tot += a; if (ds === day) today += a;
+      const r = find(o); r.spent += a; if (ds === day) r.today += a;
     });
-    return { tot: Math.round(tot * 100) / 100, today: Math.round(today * 100) / 100 };
+    const r2 = v => Math.round(v * 100) / 100;
+    const list = rows.concat(other).filter(r => r.plan > 0 || r.spent > 0)
+      .map(r => ({ title: r.title, plan: r2(r.plan), spent: r2(r.spent), today: r2(r.today), left: r2(r.plan - r.spent) }));
+    const sum = k => r2(list.reduce((a, r) => a + r[k], 0));
+    return { list, cap: sum("plan"), spent: sum("spent"), today: sum("today"), left: sum("left"), over: list.filter(r => r.left < -0.005) };
   }
-  const PRAISE = ["Так держать, кошелёк дышит 😌", "Молодец! Бюджет тобой гордится 👏", "Вот это дисциплина. Хоть в учебник 📘", "Экономия — твой талант 💪"];
-  const OKAY = ["В рамках. Но не расслабляйся 😉", "Норма выполнена, дальше без фокусов 🙂", "Укладываешься. Продолжай в том же духе 👌"];
-  const SCOLD = ["Эй! Мы же договорились 😠", "Ну и куда это годится? 🤨", "Кошелёк плачет, а ты где-то гуляешь 😤", "Бюджет — не рекомендация, а закон! 👮"];
-  // Итог для карточки «Сегодня»
-  function today(ym, day) {
-    ym = ym || UI.date.month(); day = day || UI.date.local();
-    if (!isYb(ym)) return null;
-    const T = totals(ym); if (!T || T.liveCap <= 0) return null;
-    const dim = UI.date.daysIn(ym), dd = +day.slice(8, 10), left = dim - dd + 1;
-    const S = spentOps(ym, day), before = S.tot - S.today;
-    const allow = Math.max(0, Math.floor((T.liveCap - before) / left));
-    const monthLeft = T.liveCap - S.tot, pace = T.liveCap / dim * dd;
-    const k = (dd + Math.round(S.tot)) % 4;
-    let lvl, msg;
-    if (monthLeft < 0) { lvl = "bad"; msg = "🚨 Бюджет месяца пробит на " + Math.round(-monthLeft) + " лей! " + SCOLD[k] + " До конца месяца — ни лея сверх."; }
-    else if (S.today > allow && allow >= 0 && S.today > 0) { lvl = "bad"; msg = SCOLD[k] + " Сегодня сверх нормы " + Math.round(S.today - allow) + " лей. Завтра затягиваем пояс."; }
-    else if (S.tot > pace * 1.15 && dd > 3) { lvl = "warn"; msg = "⚠️ Темп трат выше плана на " + Math.round(S.tot - pace) + " лей. Притормози, пока не поздно 😬"; }
-    else if (S.today > allow * 0.8 && S.today > 0) { lvl = "ok"; msg = OKAY[k % 3]; }
-    else { lvl = "good"; msg = PRAISE[k]; }
-    return { allow, spentToday: S.today, rest: Math.max(0, allow - S.today), cap: T.liveCap, spent: S.tot, monthLeft, left, lvl, msg };
+  // Карточка лимитов — одна и та же на «Сегодня» и в «Бюджете»
+  function limitsRows(L) {
+    const f = v => UI.fmt(Math.round(v));
+    const rows = L.list.map(r => {
+      const over = r.left < -0.005, pct = r.plan > 0 ? Math.min(100, Math.round(r.spent / r.plan * 100)) : 100;
+      const col = over ? "var(--red)" : pct >= 80 ? "var(--orange)" : "var(--green)";
+      return `<div style="padding:7px 0;border-top:1px solid var(--border)"><div style="display:flex;justify-content:space-between;gap:10px;font-size:14px"><span>${UI.esc(r.title)}</span><b style="white-space:nowrap${over ? ";color:var(--red)" : ""}">${over ? "перебор " + f(-r.left) : "осталось " + f(r.left)}</b></div>
+        <div style="height:5px;border-radius:3px;background:var(--border);overflow:hidden;margin:4px 0"><div style="height:100%;width:${pct}%;background:${col}"></div></div>
+        <div style="color:var(--text-dim);font-size:12px">потрачено ${f(r.spent)} из ${f(r.plan)}${r.today ? " · сегодня " + f(r.today) : ""}</div></div>`;
+    }).join("");
+    return rows + `<div style="padding-top:8px;border-top:1px solid var(--border);font-size:13px;color:var(--text-dim)">Всего потрачено ${f(L.spent)} из ${f(L.cap)} · сегодня ${f(L.today)}</div>`;
   }
   // ЕДИНОЕ ПРАВИЛО для всех экранов: ещё придёт − ещё не оплачено − ещё на жизнь = останется / не хватает.
   // Строка считается по остатку (план − факт), с галочкой — 0. Зарплата — не сумма из бюджета, а то,
@@ -149,5 +164,5 @@
       line(`<b>${bad ? "Не хватает" : "Останется"}</b>`, "без денег на счетах", `<span style="color:var(${bad ? "--red" : "--green"})">${f(Math.abs(B.gap))}</span>`,
         item("Ещё придёт", f(B.income)) + item("Не оплачено", "−" + f(B.unpaid)) + item("Ещё на жизнь", "−" + f(B.living)) + item("Итого", (bad ? "−" : "") + f(Math.abs(B.gap))));
   }
-  g.YB = { fold, view, balance, balanceRows, YEAR, isYb, totals, cushion, today, spentOps, ymOf };
+  g.YB = { fold, view, balance, balanceRows, YEAR, isYb, totals, cushion, limits, limitsRows, ymOf };
 })(window);
