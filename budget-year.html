@@ -100,13 +100,8 @@ function render() {
   }
   const T = YB.totals(ym), isCur = ym === now;
   if (isCur) {
-    const y = YB.today(ym, UI.date.local());
-    if (y) {
-      const col = y.lvl === "bad" ? "var(--red)" : y.lvl === "warn" ? "var(--orange)" : "var(--green)";
-      h += `<div class="card" style="text-align:center"><div class="mut">Сегодня можно потратить</div><div class="big" style="font-size:44px;color:${col}">${fmt(y.allow)}</div>
-        <div class="mut">потрачено ${fmt(Math.round(y.spentToday))} · месяц ${fmt(Math.round(y.spent))} из ${fmt(Math.round(y.cap))} · дней ${y.left}</div>
-        <div style="margin-top:8px;padding:9px 12px;border-radius:12px;border:1px solid ${col};font-size:14px">${esc(y.msg)}</div></div>`;
-    }
+    const L = YB.limits(ym);
+    if (L) h += `<div class="card"><h2>Лимиты на месяц</h2>${YB.limitsRows(L)}</div>`;
   } else {
     h += `<div class="card" style="text-align:center"><div class="mut">На жизнь в месяц (лимит)</div><div class="big g" style="font-size:36px">${fmt(Math.round(T.liveCap))}</div><div class="mut">≈ ${fmt(Math.round(T.liveCap / UI.date.daysIn(ym)))} лей в день</div></div>`;
   }
